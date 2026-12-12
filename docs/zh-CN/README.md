@@ -28,6 +28,12 @@
 
 ---
 
+## VS Code Agents Window
+
+在默认配置文件中安装后，可在命令面板中搜索和添加 Prompt、复制历史版本或剪贴板记录。确认当前会话的本地文件夹或 worktree 路径后，请手动粘贴到聊天框。此处的脱敏无法还原，受保护的版本请在编辑器中查看。
+
+参考[配置示例](../../README.md#agent-tools)，同时使用 `--workspace-root` 和 `--pin-workspace` 固定工作目录后，MCP 无法访问全局剪贴板。未固定路径时，若要使用旧版的工作目录缓存，请加上 `--remember-workspace`。
+
 ## 🔌 v0.3.0 重大更新：AI Agent 深度整合 (MCP)
 
 **完整的 Model Context Protocol (MCP) 支持已可使用。** 彻底摆脱手动复制粘贴 — 让您的 AI 助手（Cursor, Copilot, Claude 等）通过原生工具直接管理您的提示词。

@@ -55,7 +55,7 @@ var PathUtils = class _PathUtils {
     const resolved = this.toAbsolutePath(filePath);
     const normalizedRoot = path.resolve(this.workspaceRoot);
     const normalizedPath = path.resolve(resolved);
-    return normalizedPath.startsWith(normalizedRoot);
+    return normalizedPath === normalizedRoot || normalizedPath.startsWith(normalizedRoot + path.sep);
   }
   /**
    * Convert a relative path to an absolute path within the workspace.
@@ -157,7 +157,9 @@ var PromptManager = class {
         pinned: p.pinned ?? false,
         titleSource: p.titleSource,
         order: p.order,
-        meta: p.meta
+        meta: p.meta,
+        privacyMeta: p.privacyMeta,
+        ignorePrivacyWarning: p.ignorePrivacyWarning
       }));
       this.cachedPrompts = structuredClone(normalized);
       this.cachedVersion = version;
@@ -171,7 +173,7 @@ var PromptManager = class {
    * Get prompts (from cache or disk).
    */
   getPrompts() {
-    if (this.cachedPrompts) {
+    if (this.cachedPrompts && this.cachedVersion === PathUtils.getMtime(this.promptsFilePath)) {
       return structuredClone(this.cachedPrompts);
     }
     return this.loadPrompts().prompts;
@@ -199,7 +201,7 @@ var PromptManager = class {
    */
   savePrompts(prompts, expectedVersion) {
     const currentVersion = PathUtils.getMtime(this.promptsFilePath);
-    if (expectedVersion !== 0 && currentVersion !== 0 && currentVersion !== expectedVersion) {
+    if (expectedVersion !== 0 && currentVersion !== expectedVersion || expectedVersion === 0 && currentVersion !== 0 && this.cachedVersion !== currentVersion) {
       throw new OptimisticLockError();
     }
     PathUtils.writeJsonFile(this.promptsFilePath, prompts);
@@ -213,6 +215,9 @@ var PromptManager = class {
    */
   createPrompt(title, content, options) {
     const { prompts, version } = this.loadPrompts();
+    if (!version && fs2.existsSync(this.promptsFilePath)) {
+      throw new Error("Cannot create a prompt in an unreadable prompt library.");
+    }
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     const newId = this.generatePromptId(prompts);
     const newPrompt = {
@@ -336,7 +341,7 @@ var PromptManager = class {
       if (fs2.existsSync(this.promptsFilePath)) {
         const backupPath = `${this.promptsFilePath}.backup.${Date.now()}`;
         fs2.copyFileSync(this.promptsFilePath, backupPath);
-        console.error(`[PromptManager] Created backup: ${backupPath}`);
+        console.error(`[PromptManager] Created backup: ${path2.basename(backupPath)}`);
       }
     } catch {
     }
@@ -346,7 +351,7 @@ var PromptManager = class {
 // src/core/VersionManager.ts
 var path3 = __toESM(require("path"));
 var fs3 = __toESM(require("fs"));
-var VersionManager = class {
+var VersionManager = class _VersionManager {
   constructor(workspaceRoot) {
     this.workspaceRoot = workspaceRoot;
     this.cache = /* @__PURE__ */ new Map();
@@ -381,7 +386,11 @@ var VersionManager = class {
     }
     try {
       const content = fs3.readFileSync(historyPath, "utf-8");
-      const history = JSON.parse(content);
+      const parsed = JSON.parse(content);
+      if (!_VersionManager.isValidHistory(parsed)) {
+        throw new Error(`Malformed version history shape for ${promptId}`);
+      }
+      const history = parsed;
       this.cache.set(promptId, { history, mtimeMs: currentMtime });
       return JSON.parse(JSON.stringify(history));
     } catch {
@@ -392,6 +401,14 @@ var VersionManager = class {
       };
       return emptyHistory;
     }
+  }
+  /**
+   * Type guard ensuring parsed JSON matches the expected VersionHistory shape,
+   * so a corrupted or unexpectedly-shaped history.json falls back to empty
+   * history instead of throwing later (e.g. `history.versions.find` on undefined).
+   */
+  static isValidHistory(value) {
+    return !!value && typeof value === "object" && Array.isArray(value.versions) && typeof value.currentVersionId === "string";
   }
   /**
    * Get version content by ID.

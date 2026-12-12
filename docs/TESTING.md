@@ -15,6 +15,7 @@ If you add, rename, or remove a test file, update this doc in the same PR.
 
 | Suite | Command | What it covers |
 |---|---|---|
+| Agents Window MCP smoke | `npm run build:mcp` then `node src/test/agentsWindow.mjs` | Two stdio writers, privacy gates, version restore, worktree pinning and changing or empty MCP Roots. Optionally pass the deployed MCP index.js path as the last argument. |
 | Root unit tests | `npm test` | Pure Node/Jest tests for the extension host code, mocking `vscode` via `src/test/__mocks__/vscode.ts` |
 | mcp-server unit tests | `cd mcp-server && npm test` | Isolated Jest config (`mcp-server/jest.config.cjs`) for the MCP server package, which has different module/tsconfig settings than the root and can't share the root's ts-jest config |
 | UI / E2E tests | `npm run test:ui` | Real VS Code + Selenium (`vscode-extension-tester`) driving the packaged extension end to end |
@@ -32,6 +33,7 @@ and script specifically so it isn't required to keep working that way).
 
 | File | Covers |
 |---|---|
+| `agentsWindow.test.ts` | Host detection, command workflows without TreeView, scoped creation, version retrieval, clipboard preferences, masking and stale writes |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
 | `versionManager.test.ts` | `VersionManager`: version history CRUD, corrupted/wrong-shape JSON recovery, dedup on unchanged content, milestones, `MAX_VERSIONS` pruning (protects milestones), cache clearing, path-traversal rejection |
 | `versionHistoryService.test.ts` | `VersionHistoryService`: load/reset on corrupted or wrong-shape history, fs-error logging doesn't leak the raw error/path but still rethrows |

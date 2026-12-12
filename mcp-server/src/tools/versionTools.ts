@@ -146,6 +146,10 @@ export class VersionTools {
         ws.promptManager.editPrompt(parsed.actualId, { content: restoredContent }),
       );
 
+      ws.promptManager.updateMeta(parsed.actualId, {
+        totalVersions: ws.versionManager.listVersions(parsed.actualId).versions.length,
+        latestVersionId: newVersion.versionId,
+      });
       return createSuccess(
         {
           promptId: args.promptId,
@@ -177,6 +181,10 @@ export class VersionTools {
       // deleteVersion returns void and throws on error
       try {
         ws.versionManager.deleteVersion(parsed.actualId, args.versionId);
+        const { versions, currentVersionId } = ws.versionManager.listVersions(parsed.actualId);
+        ws.promptManager.updateMeta(parsed.actualId, {
+          totalVersions: versions.length, latestVersionId: currentVersionId,
+        });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg.includes('not found')) {

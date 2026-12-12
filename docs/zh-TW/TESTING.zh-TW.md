@@ -13,6 +13,7 @@
 
 | 套件 | 指令 | 涵蓋範圍 |
 |---|---|---|
+| Agents Window MCP 整合測試 | `npm run build:mcp` 後執行 `node src/test/agentsWindow.mjs` | 驗證兩個 stdio 程序同時寫入、隱私限制、版本還原、固定 worktree、切換及清空 MCP Roots。最後可附上已部署的 MCP index.js 路徑。 |
 | Root 單元測試 | `npm test` | 針對擴充套件主體程式碼的純 Node/Jest 測試,透過 `src/test/__mocks__/vscode.ts` 模擬 `vscode` 模組 |
 | mcp-server 單元測試 | `cd mcp-server && npm test` | 獨立的 Jest 設定(`mcp-server/jest.config.cjs`),因為 MCP server 套件的模組/tsconfig 設定跟 root 不同,無法共用 root 的 ts-jest 設定 |
 | UI / E2E 測試 | `npm run test:ui` | 用真的 VS Code + Selenium(`vscode-extension-tester`)完整驅動打包好的擴充套件 |
@@ -28,6 +29,7 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
+| `agentsWindow.test.ts` | 視窗識別、無側邊欄操作、指定資料夾新增、版本取用、剪貼簿偏好、遮罩與寫入衝突 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
 | `versionManager.test.ts` | `VersionManager`:版本歷史 CRUD、損毀/錯誤格式 JSON 的復原、內容未變時去重、里程碑、`MAX_VERSIONS` 上限修剪(保護里程碑)、清除快取、路徑穿越攻擊拒絕 |
 | `versionHistoryService.test.ts` | `VersionHistoryService`:在損毀或錯誤格式的歷史紀錄時載入/重置,fs 錯誤記錄不洩漏原始錯誤/路徑但仍會重新拋出 |

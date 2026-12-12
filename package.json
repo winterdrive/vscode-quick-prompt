@@ -43,6 +43,9 @@
     "engines": {
         "vscode": "^1.79.0"
     },
+    "capabilities": {
+        "agentsWindow": { "supported": true }
+    },
     "main": "./dist/extension.js",
     "activationEvents": [
         "onStartupFinished"
@@ -431,10 +434,42 @@
             {
                 "command": "quickPrompt.silentAdd",
                 "key": "alt+shift+s",
-                "mac": "opt+shift+s"
+                "mac": "opt+shift+s",
+                "when": "!isSessionsWindow"
             }
         ],
         "menus": {
+            "commandPalette": [
+                { "command": "quickPrompt.selectScope", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.insert", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.silentAdd", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.deletePrompt", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.togglePin", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.refresh", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.editPrompt", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.renamePrompt", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.pinClipboardItem", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.viewClipboardItem", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.removeClipboardItem", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.clearClipboardHistory", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.refreshClipboard", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.moveUp", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.moveDown", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.clearModelCache", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.testAIConnection", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.showVersionDiff", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.applyVersion", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.tagMilestone", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.renameMilestone", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.removeMilestone", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.deleteVersion", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.showMcpConfig", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.generateSkill", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.maskPrompt", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.unmaskPrompt", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.ignorePromptWarning", "when": "!isSessionsWindow" },
+                { "command": "quickPrompt.restorePromptWarning", "when": "!isSessionsWindow" }
+            ],
             "view/title": [
                 {
                     "command": "quickPrompt.search",

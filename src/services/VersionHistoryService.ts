@@ -1,3 +1,4 @@
+import { assertUnchanged, withWorkspaceWrite } from '../core/workspaceWrite';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { PromptVersion, VersionHistory, CreateVersionOptions } from '../types/versionHistory';
@@ -29,7 +30,7 @@ function formatFsErrorForLog(error: unknown): string {
  */
 export class VersionHistoryService {
     private historyDir: string;
-    private cache: Map<string, VersionHistory> = new Map();
+    private snapshots = new WeakMap<VersionHistory, string>();
     private workspaceResolver?: (promptId: string) => VersionHistoryLocation | undefined;
 
     constructor(private context: vscode.ExtensionContext) {
@@ -54,11 +55,6 @@ export class VersionHistoryService {
      */
     async loadHistory(promptId: string): Promise<VersionHistory> {
         const location = this.resolveLocation(promptId);
-        // Check cache first
-        if (this.cache.has(location.cacheKey)) {
-            return this.cache.get(location.cacheKey)!;
-        }
-
         try {
             const historyPath = this.getHistoryPath(location);
             const uri = vscode.Uri.file(historyPath);
@@ -72,15 +68,13 @@ export class VersionHistoryService {
                     versions: [],
                     currentVersionId: ''
                 };
-                this.cache.set(location.cacheKey, resetHistory);
                 return resetHistory;
             }
 
             const history = parsed;
             history.promptId = promptId;
 
-            // Cache the loaded history
-            this.cache.set(location.cacheKey, history);
+            this.snapshots.set(history, Buffer.from(content).toString());
             return history;
         } catch (error: any) {
             if (error.code === 'FileNotFound') {
@@ -90,7 +84,6 @@ export class VersionHistoryService {
                     versions: [],
                     currentVersionId: ''
                 };
-                this.cache.set(location.cacheKey, emptyHistory);
                 return emptyHistory;
             }
             if (error instanceof SyntaxError) {
@@ -101,7 +94,6 @@ export class VersionHistoryService {
                     versions: [],
                     currentVersionId: ''
                 };
-                this.cache.set(location.cacheKey, resetHistory);
                 return resetHistory;
             }
             throw error;
@@ -139,10 +131,13 @@ export class VersionHistoryService {
                 promptId: location.promptId
             };
             const content = JSON.stringify(storageHistory, null, 2);
-            await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
-
-            // Update cache
-            this.cache.set(location.cacheKey, history);
+            const expected = this.snapshots.get(history);
+            await withWorkspaceWrite(path.resolve(location.historyDir, '../..'), async () => {
+                this.promptProvider?.assertPromptUnchanged(history.promptId);
+                assertUnchanged(historyPath, expected);
+                await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
+                this.snapshots.set(history, content);
+            });
         } catch (error) {
             console.error(`Failed to save version history for ${history.promptId}: ${formatFsErrorForLog(error)}`);
             throw error;
@@ -370,17 +365,6 @@ export class VersionHistoryService {
     }
 
     /**
-     * Clear cache for a specific prompt (useful after external changes)
-     */
-    clearCache(promptId?: string): void {
-        if (promptId) {
-            this.cache.delete(this.resolveLocation(promptId).cacheKey);
-        } else {
-            this.cache.clear();
-        }
-    }
-
-    /**
      * Delete all version history for a prompt
      */
     async deleteHistory(promptId: string): Promise<void> {
@@ -388,8 +372,8 @@ export class VersionHistoryService {
             const location = this.resolveLocation(promptId);
             const historyPath = this.getHistoryPath(location);
             const uri = vscode.Uri.file(historyPath);
-            await vscode.workspace.fs.delete(uri);
-            this.cache.delete(location.cacheKey);
+            await withWorkspaceWrite(path.resolve(location.historyDir, '../..'), () =>
+                Promise.resolve(vscode.workspace.fs.delete(uri)));
 
             // Notify provider (reset meta)
             if (this.promptProvider) {

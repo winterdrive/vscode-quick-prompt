@@ -3,7 +3,7 @@
  *
  * Responsibilities:
  * - Parse optional command-line arguments (--workspace-root)
- * - Persist workspace path across sessions (~/.quickprompt-mcp-state.json)
+ * - Optionally remember workspace path across sessions (~/.quickprompt-mcp-state.json)
  * - Initialise QuickPromptMCPServer (supports MCP Roots protocol)
  * - Create the stdio transport and connect
  */
@@ -80,7 +80,12 @@ async function main() {
     const { workspaceRoot: cliRoot } = parseArgs();
 
     // 2. Load cached state
-    const state = loadState();
+    const pinned = process.argv.slice(2).includes('--pin-workspace');
+    const remember = !pinned && process.argv.slice(2).includes('--remember-workspace');
+    const state = remember ? loadState() : {};
+    if (pinned && (!cliRoot || !path.isAbsolute(cliRoot))) {
+      throw new Error('--pin-workspace requires an absolute --workspace-root');
+    }
 
     // 3. Determine initial workspace root (priority: CLI arg > cache)
     let validatedWorkspaceRoot: string | undefined;
@@ -88,23 +93,24 @@ async function main() {
     if (cliRoot && validateWorkspaceRoot(cliRoot)) {
       validatedWorkspaceRoot = path.resolve(cliRoot);
       console.error(`[INFO] Using command-line workspace: ${path.basename(validatedWorkspaceRoot)}`);
+    } else if (cliRoot !== undefined) {
+      throw new Error('Invalid --workspace-root');
     } else if (state.lastWorkspaceRoot && validateWorkspaceRoot(state.lastWorkspaceRoot)) {
       validatedWorkspaceRoot = state.lastWorkspaceRoot;
       console.error(`[INFO] Using cached workspace path: ${path.basename(validatedWorkspaceRoot)}`);
     }
 
     // 4. Create the QuickPrompt MCP Server
-    const server = new QuickPromptMCPServer(validatedWorkspaceRoot);
+    const server = new QuickPromptMCPServer(validatedWorkspaceRoot, pinned);
 
     // 5. Persist workspace root when the Roots protocol sets it.
     // Polling after 3s gives the Roots handshake time to complete.
-    setTimeout(() => {
-      const root = server.getWorkspaceRoot();
-      if (root) {
-        saveState({ lastWorkspaceRoot: root });
-        console.error(`[INFO] Workspace path cached: ${path.basename(root)}`);
-      }
-    }, 3000);
+    if (remember) {
+      setTimeout(() => {
+        const root = server.getWorkspaceRoot();
+        if (root) { saveState({ lastWorkspaceRoot: root }); }
+      }, 3000).unref();
+    }
 
     // 6. Create the stdio transport and connect
     const transport = new StdioServerTransport();

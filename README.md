@@ -28,6 +28,32 @@ It combines a **persistent snippet library** with **clipboard history tracking**
 
 ---
 
+## VS Code Agents Window
+
+Install Quick Prompt in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window). In the Agents Window, open the Command Palette and use **Search Prompts** (Alt+P, Option+P on macOS), **Add Prompt** (auto or custom title), **Copy Version Content**, or **Copy Clipboard Item**. Select the session’s local folder or worktree by its full path. Use **Choose another folder** if the session folder is missing. Paste the result into chat and review it before sending. Quick Prompt never submits a message.
+
+The editor retains the sidebar, selection capture, clipboard polling, reversible masking and version management. Agents Window reads existing clipboard history on demand when enabled. A sensitive value requires confirmation and masking in the picker is permanent. Review protected history in the editor. If a concurrent save reports a conflict, refresh and retry.
+
+### Agent tools
+
+For a harness that supports local stdio MCP, run **Show MCP Config** in the editor to get the server path. In the harness configuration, use Node.js 18+ and replace both paths below with absolute local paths. This example uses VS Code’s `mcp.json` format.
+
+```json
+{
+  "servers": {
+    "quickprompt": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/mcp/index.js", "--workspace-root", "/absolute/path/to/worktree", "--pin-workspace"]
+    }
+  }
+}
+```
+
+Enable the server in the selected harness. Check `list_prompts` and the workspace URI before writing. Use `search_prompts_fuzzy`, `create_prompt`, `get_prompt`, `list_versions` and `apply_version` with the returned IDs. Pinned mode ignores client root changes and excludes the global clipboard. It blocks access to protected history and screens for built-in sensitive patterns. Only connect trusted clients to folders whose prompts they may read.
+
+Without pinning, MCP Roots can change the active workspace. Specify a workspace for multi-root creation. Clients without Roots must supply a path or opt into the previous cache behavior with `--remember-workspace`. An unbound server no longer reuses another session’s folder by default. Tool and skill availability depends on the harness.
+
 ## 🔌 New in v0.3.0: AI Agent Integration (MCP)
 
 **Full Model Context Protocol (MCP) support is now here.** Stop copy-pasting—let your AI assistant (Cursor, Copilot, Claude, etc.) manage your prompts directly with native tools.
