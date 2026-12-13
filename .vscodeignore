@@ -20,10 +20,12 @@ dist-test/**
 .claude/**
 .github/**
 .gitignore
+.git
 .git/**
 
 # 依賴
 node_modules/**
+mcp-server/node_modules/**
 package-lock.json
 
 # 其他

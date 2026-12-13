@@ -1,3 +1,4 @@
+import { formatErrorForDisplay } from './utils/errorCode';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { PromptProvider } from './promptProvider';
@@ -39,7 +40,7 @@ async function deployMcpServer(context: vscode.ExtensionContext): Promise<string
         return targetFile.fsPath.replace(/\\/g, '/');
     } catch (error) {
         // Deployment failure should not affect the extension's main functionality
-        console.warn('[QuickPrompt] Failed to deploy MCP server to stable path:', error);
+        console.warn('[QuickPrompt] Failed to deploy MCP server to stable path:', formatErrorForDisplay(error));
         return undefined;
     }
 }
@@ -122,8 +123,13 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('quickPrompt.showMcpConfig', () => {
             McpConfigPanel.show(context.extensionUri, stableMcpPath);
         }),
-        vscode.commands.registerCommand('quickPrompt.generateSkill', () => {
-            SkillGenerator.generateSkill(context);
+        vscode.commands.registerCommand('quickPrompt.generateSkill', async () => {
+            try {
+                await SkillGenerator.generateSkill(context);
+            } catch (error) {
+                console.error('[Extension] Failed to generate skill files:', formatErrorForDisplay(error));
+                vscode.window.showErrorMessage('QuickPrompt: Failed to generate skill files. See the console for details.');
+            }
         }),
     );
 
@@ -326,7 +332,7 @@ async function initializeVersionHistory(
             }
         }
     } catch (error) {
-        console.error('Failed to initialize version history:', error);
+        console.error('Failed to initialize version history:', formatErrorForDisplay(error));
         // Don't block extension activation on version history initialization failure
     }
 }

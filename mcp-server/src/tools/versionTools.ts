@@ -2,7 +2,7 @@ import { OptimisticLockError } from '../../../src/core/PromptManager.js';
 import type { PromptVersion } from '../../../src/core/types.js';
 import type { ToolResponse, VersionSummary } from '../types.js';
 import { ErrorType } from '../types.js';
-import { createSuccess, createError } from '../utils/ResponseFactory.js';
+import { createSuccess, createError, sanitizeErrorForClient } from '../utils/ResponseFactory.js';
 import type { WorkspaceBinding, WorkspaceRefArgs } from '../workspaceTypes.js';
 
 type PromptIdArgs = { promptId: string } & WorkspaceRefArgs;
@@ -76,7 +76,7 @@ export class VersionTools {
         workspaceUri: ws.uri,
       });
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to list versions: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to list versions: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -108,7 +108,7 @@ export class VersionTools {
 
       return createSuccess({ promptId: args.promptId, version, workspace: ws.name, workspaceId: ws.id, workspaceUri: ws.uri });
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to get version: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to get version: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -158,7 +158,7 @@ export class VersionTools {
         `Prompt restored to version ${args.versionId}. A new version was created to record the restore.`,
       );
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to apply version: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to apply version: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -178,7 +178,7 @@ export class VersionTools {
       try {
         ws.versionManager.deleteVersion(parsed.actualId, args.versionId);
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = sanitizeErrorForClient(e);
         if (msg.includes('not found')) {
           return createError(ErrorType.NOT_FOUND, `Version not found: ${args.versionId}`);
         }
@@ -189,7 +189,7 @@ export class VersionTools {
         `Version ${args.versionId} deleted.`,
       );
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to delete version: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to delete version: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -209,7 +209,7 @@ export class VersionTools {
       try {
         ws.versionManager.tagMilestone(parsed.actualId, args.versionId, args.name);
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = sanitizeErrorForClient(e);
         if (msg.includes('not found')) {
           return createError(ErrorType.NOT_FOUND, `Version not found: ${args.versionId}`);
         }
@@ -220,7 +220,7 @@ export class VersionTools {
         `Version ${args.versionId} tagged as "${args.name}".`,
       );
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to tag milestone: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to tag milestone: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -240,7 +240,7 @@ export class VersionTools {
       try {
         ws.versionManager.renameMilestone(parsed.actualId, args.versionId, args.newName);
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = sanitizeErrorForClient(e);
         if (msg.includes('not found')) {
           return createError(ErrorType.NOT_FOUND, `Version not found or has no milestone: ${args.versionId}`);
         }
@@ -251,7 +251,7 @@ export class VersionTools {
         `Milestone renamed to "${args.newName}".`,
       );
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to rename milestone: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to rename milestone: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -271,7 +271,7 @@ export class VersionTools {
       try {
         ws.versionManager.removeMilestone(parsed.actualId, args.versionId);
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = sanitizeErrorForClient(e);
         if (msg.includes('not found')) {
           return createError(ErrorType.NOT_FOUND, `Version not found or has no milestone: ${args.versionId}`);
         }
@@ -282,7 +282,7 @@ export class VersionTools {
         `Milestone removed from version ${args.versionId}.`,
       );
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to remove milestone: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to remove milestone: ${sanitizeErrorForClient(error)}`);
     }
   }
 }

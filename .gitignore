@@ -4,7 +4,7 @@
 !.vscode/tasks.json
 .idea/**
 .git/**
-node_modules/**
+node_modules/
 .DS_Store
 *.vsix
 SEO.md

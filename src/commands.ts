@@ -1,3 +1,4 @@
+import { formatErrorForDisplay } from './utils/errorCode';
 import * as vscode from 'vscode';
 import * as path from 'path';
 
@@ -827,8 +828,8 @@ async function handleClearModelCache(aiEngine: AIEngine): Promise<void> {
             await aiEngine.clearModelCache();
             vscode.window.showInformationMessage(I18n.getMessage('message.modelCacheCleared'));
         } catch (error) {
-            console.error('[Commands] Failed to clear model cache:', error);
-            vscode.window.showErrorMessage(`Failed to clear cache: ${error}`);
+            console.error(`[Commands] Failed to clear model cache: ${formatErrorForDisplay(error)}`);
+            vscode.window.showErrorMessage(I18n.getMessage('message.modelCacheClearFailed', formatErrorForDisplay(error)));
         }
     }
 }

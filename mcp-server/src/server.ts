@@ -28,7 +28,7 @@ import { pathToFileURL } from 'url';
 import { z } from 'zod';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { zodToJsonSchema } from './utils/zodToJsonSchema.js';
-import { toMcpResult, createError } from './utils/ResponseFactory.js';
+import { toMcpResult, createError, sanitizeErrorForClient } from './utils/ResponseFactory.js';
 import { ErrorType } from './types.js';
 import { PromptManager } from '../../src/core/PromptManager.js';
 import { VersionManager } from '../../src/core/VersionManager.js';
@@ -492,7 +492,7 @@ export class QuickPromptMCPServer {
           this.log('warning', `Root path is not a directory: ${path.basename(rootPath)}`);
         }
       } catch (error) {
-        this.log('error', `Cannot access root path ${path.basename(rootPath)}`, error instanceof Error ? error.message : String(error));
+        this.log('error', `Cannot access root path ${path.basename(rootPath)}`, sanitizeErrorForClient(error));
       }
     }
   }
@@ -515,10 +515,7 @@ export class QuickPromptMCPServer {
       const result = await fn();
       return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
     } catch (error) {
-      return toMcpResult(createError(
-        ErrorType.INTERNAL_ERROR,
-        error instanceof Error ? error.message : String(error),
-      ));
+      return toMcpResult(createError(ErrorType.INTERNAL_ERROR, sanitizeErrorForClient(error)));
     }
   }
 
@@ -549,7 +546,7 @@ export class QuickPromptMCPServer {
     // 3. Tools — call
     this.server.setRequestHandler(CallToolRequestSchema, async (req) => {
       const { name, arguments: args } = req.params;
-      this.log('debug', `call_tool: ${name}`, args);
+      this.log('debug', `call_tool: ${name}`);
 
       switch (name) {
         // ── Prompt Management ──────────────────────────────────────────────
@@ -690,7 +687,7 @@ export class QuickPromptMCPServer {
           await this.updateWorkspaceFromRoots(response.roots);
         }
       } catch (error) {
-        this.log('error', 'Failed to get roots from client', error instanceof Error ? error.message : String(error));
+        this.log('error', 'Failed to get roots from client', sanitizeErrorForClient(error));
       }
     });
   }
@@ -713,7 +710,7 @@ export class QuickPromptMCPServer {
             this.log('warning', 'Client did not provide roots');
           }
         } catch (error) {
-          this.log('error', 'Failed to get initial roots from client', error instanceof Error ? error.message : String(error));
+          this.log('error', 'Failed to get initial roots from client', sanitizeErrorForClient(error));
           if (!this.getWorkspaceRoot()) {
             this.log('error', 'Warning: no workspace path — MCP tools will not be available');
           }

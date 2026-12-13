@@ -28,6 +28,9 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
+| `openAIClient.test.ts` | OpenAI 相容服務在收到標頭後仍受到逾時保護 |
+| `skillGeneratorPathLeak.test.ts` | 找不到 CLI 套件時，不顯示完整安裝路徑 |
+| `titleGenerationService.test.ts` | AI 背景標題產生失敗時只記錄錯誤類別 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
 | `versionManager.test.ts` | `VersionManager`:版本歷史 CRUD、損毀/錯誤格式 JSON 的復原、內容未變時去重、里程碑、`MAX_VERSIONS` 上限修剪(保護里程碑)、清除快取、路徑穿越攻擊拒絕 |
 | `versionHistoryService.test.ts` | `VersionHistoryService`:在損毀或錯誤格式的歷史紀錄時載入/重置,fs 錯誤記錄不洩漏原始錯誤/路徑但仍會重新拋出 |
@@ -51,8 +54,12 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
+| `sanitizeErrorForClient.test.ts` | 檔案錯誤只回傳代碼 |
+| `toolSchema.test.ts` | Zod 4 產生工具的選填欄位、布林、數值和列舉型別 |
 | `stateStore.test.ts` | **PR #73** —— `loadState()`/`saveState()`(`~/.quickprompt-mcp-state.json` 這份持久化狀態)對 `null`/陣列/數字/無效 JSON 格式的防呆,遇到這些情況會退回 `{}` 而不是讓整個 MCP server 程序崩潰 |
 | `clipboardTools.test.ts` | **PR #75** —— clipboard MCP 工具不會在 fs 錯誤回應裡洩漏剪貼簿歷史檔案的絕對路徑 |
+
+在 Windows x64 執行 `npm run vscode:prepublish`，再執行 `node src/test/packageWindowsAI.mjs`，可建立含本機文字推論相依套件的 `.vscode-test/quick-prompt-windows-test.vsix`。請在專案外測試，避免誤用開發環境的 node_modules。這個診斷包不會改動自動發布流程。
 
 ## UI / E2E 測試(`src/test/ui/`)
 

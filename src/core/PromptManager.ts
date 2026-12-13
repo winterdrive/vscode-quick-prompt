@@ -29,7 +29,7 @@ export class PromptManager {
     private cachedPrompts: Prompt[] | null = null;
     private cachedVersion: number = 0;
 
-    constructor(private workspaceRoot: string) {
+    constructor(workspaceRoot: string) {
         this.promptsFilePath = path.join(workspaceRoot, '.vscode', 'prompts.json');
     }
 
@@ -81,7 +81,7 @@ export class PromptManager {
      * Get prompts (from cache or disk).
      */
     getPrompts(): Prompt[] {
-        if (this.cachedPrompts) {
+        if (this.cachedPrompts && this.cachedVersion === PathUtils.getMtime(this.promptsFilePath)) {
             return structuredClone(this.cachedPrompts);
         }
         return this.loadPrompts().prompts;

@@ -59,7 +59,7 @@ export class PrivacyManager {
     private tokenStore: Map<string, MaskToken> = new Map(); // maskedValue → token
     private tokenCounter: Map<string, number> = new Map();  // type → count
 
-    constructor(private workspaceRoot: string) {
+    constructor(workspaceRoot: string) {
         this.dictionaryPath = path.join(workspaceRoot, '.vscode', 'privacy-dictionary.json');
     }
 

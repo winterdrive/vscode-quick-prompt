@@ -20,7 +20,7 @@ export class VersionManager {
     private historyDir: string;
     private cache: Map<string, { history: VersionHistory; mtimeMs: number }> = new Map();
 
-    constructor(private workspaceRoot: string) {
+    constructor(workspaceRoot: string) {
         this.historyDir = path.join(workspaceRoot, '.vscode', '.quickprompt', 'history');
     }
 

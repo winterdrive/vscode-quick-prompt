@@ -40,3 +40,19 @@ export function toMcpResult(response: ToolResponse<unknown>): { content: Array<{
         ...(response.success === false && { isError: true }),
     };
 }
+
+/**
+ * Sanitize an error before it is sent back to the MCP client as a tool error message.
+ * Node fs errors (EACCES/ENOSPC/EISDIR/...) embed the full absolute file path in
+ * `error.message`; those are collapsed to just the error code. Other errors (e.g.
+ * business-logic messages like "Prompt not found: X") are passed through unchanged.
+ */
+export function sanitizeErrorForClient(error: unknown): string {
+  const fsErrorCode = error instanceof Error && 'code' in error
+    ? (error as NodeJS.ErrnoException).code
+    : undefined;
+  if (fsErrorCode) {
+    return `File system error (${fsErrorCode})`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}

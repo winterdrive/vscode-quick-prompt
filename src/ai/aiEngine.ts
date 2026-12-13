@@ -1,3 +1,4 @@
+import { formatErrorForDisplay } from '../utils/errorCode';
 import * as vscode from 'vscode';
 import { Worker } from 'worker_threads';
 import * as path from 'path';
@@ -102,11 +103,10 @@ export class AIEngine {
             this.openAIClient = new OpenAICompatibleClient();
             // 標記 ready：實際連線在首次呼叫 summarize() 時才驗證
             this.status = 'ready';
-            const { endpoint, model } = this.openAIClient.getConfig();
-            console.log(`[AIEngine] OpenAI-compatible client ready → ${endpoint} (model: ${model})`);
+            console.log('[AIEngine] OpenAI-compatible client ready');
         } catch (error) {
             this.status = 'error';
-            console.error('[AIEngine] Failed to initialize OpenAI client:', error);
+            console.error('[AIEngine] Failed to initialize OpenAI client:', formatErrorForDisplay(error));
         }
     }
 
@@ -124,7 +124,7 @@ export class AIEngine {
             this.worker.on('message', (message) => this.handleWorkerMessage(message));
 
             this.worker.on('error', (error) => {
-                console.error('[AIEngine] Worker error:', error);
+                console.error('[AIEngine] Worker error:', formatErrorForDisplay(error));
                 this.status = 'error';
             });
 
@@ -184,9 +184,9 @@ export class AIEngine {
 
         } catch (error) {
             this.status = 'error';
-            console.error('[AIEngine] Qwen initialization failed:', error);
+            console.error('[AIEngine] Qwen initialization failed:', formatErrorForDisplay(error));
             vscode.window.showWarningMessage(
-                `Quick Prompt: Qwen model loading failed (${error instanceof Error ? error.message : String(error)}). Using fallback title generation.`
+                `Quick Prompt: Qwen model loading failed (${formatErrorForDisplay(error)}). Using fallback title generation.`
             );
         }
     }
@@ -221,7 +221,7 @@ export class AIEngine {
                 break;
             }
             case 'error':
-                console.error('[AIEngine] Worker reported error:', message.error);
+                console.error('[AIEngine] Worker reported error:', formatErrorForDisplay(message.error));
                 if (message.requestId !== undefined && this.pendingRequests.has(message.requestId)) {
                     // Request-scoped failure (e.g. summarize()) — fail fast instead of
                     // waiting for the 90s timeout in summarizeViaWorker(), and don't mark
@@ -312,7 +312,7 @@ export class AIEngine {
 
             return this.cleanTitle(result);
         } catch (error) {
-            console.warn('[AIEngine] OpenAI summarize failed, using fallback:', error);
+            console.warn('[AIEngine] OpenAI summarize failed, using fallback:', formatErrorForDisplay(error));
             return this.simpleFallback(text, maxLength);
         }
     }

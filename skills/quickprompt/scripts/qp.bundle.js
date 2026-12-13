@@ -124,7 +124,6 @@ var OptimisticLockError = class extends Error {
 };
 var PromptManager = class {
   constructor(workspaceRoot) {
-    this.workspaceRoot = workspaceRoot;
     this.cachedPrompts = null;
     this.cachedVersion = 0;
     this.promptsFilePath = path2.join(workspaceRoot, ".vscode", "prompts.json");
@@ -171,7 +170,7 @@ var PromptManager = class {
    * Get prompts (from cache or disk).
    */
   getPrompts() {
-    if (this.cachedPrompts) {
+    if (this.cachedPrompts && this.cachedVersion === PathUtils.getMtime(this.promptsFilePath)) {
       return structuredClone(this.cachedPrompts);
     }
     return this.loadPrompts().prompts;
@@ -348,7 +347,6 @@ var path3 = __toESM(require("path"));
 var fs3 = __toESM(require("fs"));
 var VersionManager = class _VersionManager {
   constructor(workspaceRoot) {
-    this.workspaceRoot = workspaceRoot;
     this.cache = /* @__PURE__ */ new Map();
     this.historyDir = path3.join(workspaceRoot, ".vscode", ".quickprompt", "history");
   }

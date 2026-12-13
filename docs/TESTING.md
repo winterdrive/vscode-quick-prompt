@@ -32,6 +32,9 @@ and script specifically so it isn't required to keep working that way).
 
 | File | Covers |
 |---|---|
+| `openAIClient.test.ts` | Timeout while reading an OpenAI-compatible response body |
+| `skillGeneratorPathLeak.test.ts` | Missing CLI bundle errors omit the installation path |
+| `titleGenerationService.test.ts` | Background AI failures log the error type only |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
 | `versionManager.test.ts` | `VersionManager`: version history CRUD, corrupted/wrong-shape JSON recovery, dedup on unchanged content, milestones, `MAX_VERSIONS` pruning (protects milestones), cache clearing, path-traversal rejection |
 | `versionHistoryService.test.ts` | `VersionHistoryService`: load/reset on corrupted or wrong-shape history, fs-error logging doesn't leak the raw error/path but still rethrows |
@@ -55,8 +58,12 @@ and script specifically so it isn't required to keep working that way).
 
 | File | Covers |
 |---|---|
+| `sanitizeErrorForClient.test.ts` | File system errors return codes without paths |
+| `toolSchema.test.ts` | Zod 4 optional fields, booleans, numbers and enums in tool schemas |
 | `stateStore.test.ts` | **PR #73** — `loadState()`/`saveState()` (the `~/.quickprompt-mcp-state.json` persisted state) guard against `null`/array/number/invalid-JSON shapes, falling back to `{}` instead of crashing the whole MCP server process |
 | `clipboardTools.test.ts` | **PR #75** — the clipboard MCP tool doesn't leak the clipboard-history file's absolute path in an fs-error response |
+
+On Windows x64 run `npm run vscode:prepublish`, then `node src/test/packageWindowsAI.mjs` to create `.vscode-test/quick-prompt-windows-test.vsix` with native inference dependencies. Test outside the checkout to avoid resolving development dependencies. This diagnostic build leaves automatic publishing unchanged.
 
 ## UI / E2E tests (`src/test/ui/`)
 

@@ -1,3 +1,4 @@
+import { formatErrorForDisplay } from '../utils/errorCode';
 /**
  * Main Masking Engine
  * Delegates masking to PatternRegistry (built-in patterns only).
@@ -96,7 +97,7 @@ export class MaskingEngine {
             };
 
         } catch (error) {
-            console.error('[MaskingEngine] Error during masking:', error);
+            console.error(`[MaskingEngine] Error during masking: ${formatErrorForDisplay(error)}`);
             return {
                 maskedText: text,
                 originalText: text,
