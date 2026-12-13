@@ -69,7 +69,7 @@ QuickPrompt Skill 內建防呆與安全邏輯，確保 AI 在執行時穩定可�
 
 ### 📚 提示詞管理 (Prompt Management)
 
-- **🤖 AI 智慧標題**：使用本地 AI 模型（SmolLM2 / Qwen3，可自選）自動生成語義化標題。
+- **自動標題**會擷取 Prompt 首句，也可自行設定 OpenAI 相容端點來調整標題。
 - **🎯 極速搜尋**：按 `Alt+P` 搜尋 Prompt，按 Enter 直接複製。
 - **🚀 快速新增**：選取文字按 `Alt+Shift+S` 立即新增。
 - **✏️ 原生編輯**：像編輯一般檔案一樣編輯 Prompt，完整支援 VSCode 功能。
@@ -213,8 +213,9 @@ QuickPrompt Skill 內建防呆與安全邏輯，確保 AI 在執行時穩定可�
 
 ### AI 功能設定
 
-- `quickPrompt.ai.enabled`: 啟用/停用 AI 功能（預設：`true`）
-- `quickPrompt.ai.autoGenerateTitle`: 自動生成標題（預設：`true`）
+Quick Prompt 預設在本機擷取首句作為標題。若要將 Prompt 內容傳給 API 產生標題，請設定 `quickPrompt.ai.openaiCompatible.endpoint` 和 `quickPrompt.ai.openaiCompatible.model`，將 `quickPrompt.ai.provider` 設為 `openai-compatible`，並開啟 `quickPrompt.ai.enabled` 與 `quickPrompt.ai.features.titleGeneration`。兩個開關預設皆為 `false`，來源預設為 `none`。
+
+通用版不含 Transformers.js。`local-qwen` 是獨立診斷版的實驗功能。沿用舊本機設定時，通用版會保留首句標題，不會自動改用 API。
 
 ### 剪貼簿設定
 

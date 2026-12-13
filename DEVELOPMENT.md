@@ -100,8 +100,7 @@ QuickPrompt/
 │   └── zh-cn.json
 ├── src/
 │   ├── ai/
-│   │   ├── aiEngine.ts       # Local AI inference (Transformers.js)
-│   │   ├── aiWorker.ts       # Async AI task worker
+│   │   ├── aiEngine.ts       # Optional OpenAI-compatible titles
 │   │   └── openAIClient.ts   # OpenAI-compatible client wrapper
 │   ├── core/                 # Pure Node.js — no vscode dependency
 │   │   ├── types.ts          # Shared types (Prompt, PromptVersion, MaskType, …)
@@ -169,7 +168,7 @@ QuickPrompt/
 | `qp-entry.ts` | CLI entry for direct DB access (fallback mechanism) | `QuickPromptCLI` |
 | `promptProvider.ts` | Implements `TreeDataProvider`, manages prompt data | `PromptProvider`, `PromptItem` |
 | `promptFileSystem.ts` | Virtual file system for editing prompts in native VSCode editor | `PromptFileSystemProvider` |
-| `ai/aiEngine.ts` | Local AI inference using `@huggingface/transformers` v4 (SmolLM2 / Qwen3) | `AIEngine` |
+| `ai/aiEngine.ts` | Optional OpenAI-compatible titles, with a separate [local inference experiment](docs/TESTING.md#experimental-local-inference) | `AIEngine` |
 | `commands.ts` | Command handlers for prompt and clipboard operations | Various handler functions |
 | `privacy/maskingEngine.ts` | Orchestrates pattern-based masking via PatternRegistry | `MaskingEngine` |
 | `privacy/masking/patternEngine.ts` | Regex-based detection for emails, API keys, IPs, phone numbers, etc. (18 patterns) | `PatternEngine` |

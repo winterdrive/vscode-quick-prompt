@@ -28,7 +28,7 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
-| `openAIClient.test.ts` | OpenAI 相容服務在收到標頭後仍受到逾時保護 |
+| `openAIClient.test.ts` | 驗證取得標頭後的逾時保護及沒有 fetch 的舊版主機，使用本機模擬端點測試 UTF-8 和不完整回應 |
 | `skillGeneratorPathLeak.test.ts` | 找不到 CLI 套件時，不顯示完整安裝路徑 |
 | `titleGenerationService.test.ts` | AI 背景標題產生失敗時只記錄錯誤類別 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
@@ -48,7 +48,7 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | `i18n.test.ts` | `I18n`:語系檔遺失或載入失敗時不拋錯、會退回英文,以及 **PR #70** 不記錄原始 error 物件、只記錄語系代碼 |
 | `pathUtils.test.ts` | `PathUtils`:工作區範圍檢查(含路徑穿越、同名前綴的相鄰資料夾攻擊)、路徑解析/相對化、建立目錄、JSON 讀寫、mtime 查詢 |
 | `patternRegistry.test.ts` | `PatternRegistry.mask()`:標籤長度跟符合內容長度不同時的重複比對遮罩、同一個 pattern 出現 3 次以上的情況 |
-| `aiEngine.test.ts` | **PR #77** —— `AIEngine.handleWorkerMessage` 在 worker 發生錯誤時立即拒絕(reject)對應的那一個待處理請求(依 `requestId` 判斷)、不影響其他同時待處理的請求,且訊息沒有 `requestId` 時會退回修復前的全域狀態行為 |
+| `aiEngine.test.ts` | 通用版預設離線、舊設定、選用 API、實驗版開關及 **PR #77** —— `AIEngine.handleWorkerMessage` 在 worker 發生錯誤時立即拒絕(reject)對應的那一個待處理請求(依 `requestId` 判斷)、不影響其他同時待處理的請求,且訊息沒有 `requestId` 時會退回修復前的全域狀態行為 |
 
 ## mcp-server 單元測試(`mcp-server/src/test/`)
 
@@ -59,7 +59,11 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | `stateStore.test.ts` | **PR #73** —— `loadState()`/`saveState()`(`~/.quickprompt-mcp-state.json` 這份持久化狀態)對 `null`/陣列/數字/無效 JSON 格式的防呆,遇到這些情況會退回 `{}` 而不是讓整個 MCP server 程序崩潰 |
 | `clipboardTools.test.ts` | **PR #75** —— clipboard MCP 工具不會在 fs 錯誤回應裡洩漏剪貼簿歷史檔案的絕對路徑 |
 
-在 Windows x64 執行 `npm run vscode:prepublish`，再執行 `node src/test/packageWindowsAI.mjs`，可建立含本機文字推論相依套件的 `.vscode-test/quick-prompt-windows-test.vsix`。請在專案外測試，避免誤用開發環境的 node_modules。這個診斷包不會改動自動發布流程。
+### 本機推論實驗
+
+通用版只需安裝根目錄相依套件，即使 dist 留有舊版 Worker 也不會打包。可執行 `node src/test/checkStandardVsix.mjs path/to/extension.vsix` 檢查通用包。
+
+若要測試 Windows x64 實驗版，請在根目錄安裝完成後依序執行 `npm ci --prefix experiments/local-ai`、`npm run vscode:prepublish` 和 `node src/test/packageWindowsAI.mjs`。請在專案外的隔離設定檔安裝 `.vscode-test/quick-prompt-windows-test.vsix`，選擇 `local-qwen` 與本機模型，再啟用 AI 及標題生成。啟用本機模型可能會下載權重。通用版發行不依賴此實驗。
 
 ## UI / E2E 測試(`src/test/ui/`)
 

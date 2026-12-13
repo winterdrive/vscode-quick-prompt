@@ -1,4 +1,7 @@
 {
+    "ai.noProvider": "Quick Prompt uses first-sentence titles. To test a connection, select the OpenAI-compatible provider.",
+    "ai.experimentalOnly": "Local models are experimental and available only in the diagnostic build. First-sentence titles remain active.",
+    "ai.disabled": "Enable Quick Prompt AI before testing a connection.",
     "message.searchPlaceholder": "Search Prompt...",
     "message.copied": "✅ Copied '{0}' to clipboard",
     "message.pleaseSelectText": "⚠️ Please select text first",

@@ -32,7 +32,7 @@ and script specifically so it isn't required to keep working that way).
 
 | File | Covers |
 |---|---|
-| `openAIClient.test.ts` | Timeout while reading an OpenAI-compatible response body |
+| `openAIClient.test.ts` | Response timeouts and loopback tests for UTF-8 and stalled bodies on hosts without fetch |
 | `skillGeneratorPathLeak.test.ts` | Missing CLI bundle errors omit the installation path |
 | `titleGenerationService.test.ts` | Background AI failures log the error type only |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
@@ -52,7 +52,7 @@ and script specifically so it isn't required to keep working that way).
 | `i18n.test.ts` | `I18n`: doesn't throw on a missing/failing locale file, falls back to English, and **PR #70** doesn't log the raw error object, only the locale code |
 | `pathUtils.test.ts` | `PathUtils`: workspace-containment validation (including path-traversal and sibling-prefix attacks), path resolution/relativization, directory creation, JSON read/write, mtime lookup |
 | `patternRegistry.test.ts` | `PatternRegistry.mask()`: repeated-match masking when label length differs from match length, 3+ occurrences of the same pattern |
-| `aiEngine.test.ts` | **PR #77** — `AIEngine.handleWorkerMessage` rejects the specific pending request immediately on a worker error (by `requestId`), doesn't affect other concurrently pending requests, and falls back to the pre-fix global-status behavior when a message has no `requestId` |
+| `aiEngine.test.ts` | Offline defaults, legacy settings, explicit API selection, experimental worker gating and **PR #77** — `AIEngine.handleWorkerMessage` rejects the specific pending request immediately on a worker error (by `requestId`), doesn't affect other concurrently pending requests, and falls back to the pre-fix global-status behavior when a message has no `requestId` |
 
 ## mcp-server unit tests (`mcp-server/src/test/`)
 
@@ -63,7 +63,11 @@ and script specifically so it isn't required to keep working that way).
 | `stateStore.test.ts` | **PR #73** — `loadState()`/`saveState()` (the `~/.quickprompt-mcp-state.json` persisted state) guard against `null`/array/number/invalid-JSON shapes, falling back to `{}` instead of crashing the whole MCP server process |
 | `clipboardTools.test.ts` | **PR #75** — the clipboard MCP tool doesn't leak the clipboard-history file's absolute path in an fs-error response |
 
-On Windows x64 run `npm run vscode:prepublish`, then `node src/test/packageWindowsAI.mjs` to create `.vscode-test/quick-prompt-windows-test.vsix` with native inference dependencies. Test outside the checkout to avoid resolving development dependencies. This diagnostic build leaves automatic publishing unchanged.
+### Experimental local inference
+
+The standard build needs only the root dependencies. It excludes the Transformers.js worker even if an old copy exists in dist. Verify the standard package with `node src/test/checkStandardVsix.mjs path/to/extension.vsix`.
+
+For the optional Windows x64 experiment, run `npm ci --prefix experiments/local-ai`, `npm run vscode:prepublish` and `node src/test/packageWindowsAI.mjs` after root setup. Install `.vscode-test/quick-prompt-windows-test.vsix` in an isolated profile outside the checkout. Select `local-qwen` and a local model, then enable AI and title generation. Enabling the local provider can download model weights. The experiment is independent of the standard release.
 
 ## UI / E2E tests (`src/test/ui/`)
 

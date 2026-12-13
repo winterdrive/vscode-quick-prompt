@@ -1,3 +1,4 @@
+import { generateAutoTitle } from '../utils/promptUtils';
 import { formatErrorForDisplay } from '../utils/errorCode';
 import * as vscode from 'vscode';
 import { Worker } from 'worker_threads';
@@ -14,6 +15,12 @@ type AIEngineStatus = 'uninitialized' | 'initializing' | 'ready' | 'error' | 'di
  */
 export type AIProvider = 'none' | 'local-qwen' | 'openai-compatible';
 
+// Only the diagnostic build contributes this setting. User settings alone must
+// never enable a missing worker or redirect a legacy local prompt to an API.
+export function hasLocalAI(context: vscode.ExtensionContext): boolean {
+    return !!context.extension?.packageJSON?.contributes?.configuration?.properties?.['quickPrompt.ai.localModel'];
+}
+
 /**
  * 內容分類結果
  */
@@ -27,7 +34,7 @@ export interface ContentClassification {
  *
  * 支援三種 provider 模式：
  * - none           : AI 功能關閉，標題由規則產生（預設）
- * - local-qwen     : 使用內建 Qwen 0.5B（Worker Thread，延遲下載）
+ * - local-qwen     : 僅供實驗版使用的本機模型
  * - openai-compatible : 透過 HTTP API 串接 Ollama/LM Studio 等外部服務
  */
 export class AIEngine {
@@ -69,13 +76,16 @@ export class AIEngine {
         const enabled = config.get<boolean>('enabled', false);
 
         if (!enabled) {
+            this.dispose();
             this.status = 'disabled';
-            this.provider = 'none';
             console.log('[AIEngine] AI features disabled by user (enabled=false)');
             return;
         }
 
-        const providerSetting = config.get<string>('provider', 'local-qwen') as AIProvider;
+        const selected = config.get<string>('provider', 'none');
+        const providerSetting: AIProvider = selected === 'openai-compatible' ||
+            (selected === 'local-qwen' && hasLocalAI(context)) ? selected : 'none';
+        if (providerSetting !== this.provider) { this.dispose(); }
         this.provider = providerSetting;
 
         if (this.status === 'ready') return;
@@ -276,7 +286,7 @@ export class AIEngine {
 
         // 檢查功能開關
         const featureEnabled = vscode.workspace.getConfiguration('quickPrompt.ai.features')
-            .get<boolean>('titleGeneration', true);
+            .get<boolean>('titleGeneration', false);
         if (!featureEnabled) {
             return this.simpleFallback(text, maxLength);
         }
@@ -349,16 +359,7 @@ export class AIEngine {
     }
 
     private simpleFallback(text: string, maxLength: number = 50): string {
-        const cleaned = text.replace(/[\r\n]+/g, ' ').trim();
-        if (cleaned.length <= maxLength) { return cleaned; }
-        // Try to cut at a sentence boundary first
-        const sentenceEnd = cleaned.search(/[。！？!?.]/);
-        if (sentenceEnd > 0 && sentenceEnd <= maxLength) {
-            return cleaned.substring(0, sentenceEnd + 1).trim();
-        }
-        // Otherwise cut at last space/word boundary before maxLength
-        const cut = cleaned.lastIndexOf(' ', maxLength);
-        return (cut > 0 ? cleaned.substring(0, cut) : cleaned.substring(0, maxLength)) + '...';
+        return generateAutoTitle(text).slice(0, maxLength);
     }
 
     /**

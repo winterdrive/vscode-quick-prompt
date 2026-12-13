@@ -70,6 +70,9 @@ jobs:
       - name: Package extension
         run: npx @vscode/vsce package --out quick-prompt.vsix
 
+      - name: Verify lightweight package and title defaults
+        run: node src/test/checkStandardVsix.mjs quick-prompt.vsix
+
       - name: Validate Open VSX manifest compatibility
         run: |
           manifest_display_name=$(unzip -p quick-prompt.vsix extension.vsixmanifest | sed -n 's/.*<DisplayName>\(.*\)<\/DisplayName>.*/\1/p' | sed 's/\&amp;/\&/g')

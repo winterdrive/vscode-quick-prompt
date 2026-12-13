@@ -1,5 +1,9 @@
 # 原始碼（只打包編譯後的 dist/）
 src/**
+experiments/**
+# Exclude stale worker files from older checkouts and experimental builds.
+dist/ai/aiWorker.*
+dist/ai/node_modules/**
 tsconfig.json
 *.map
 tools/**

@@ -26,7 +26,7 @@ import { ClipboardManager } from './ClipboardManager';
 import { PromptFileSystemProvider } from './promptFileSystem';
 import { I18n } from './i18n';
 import { getPromptQuickPickIcon, sortPrompts, generateAutoTitle, getRelativeTime, executeWithConfirmation } from './utils';
-import { AIEngine } from './ai/aiEngine';
+import { AIEngine, hasLocalAI } from './ai/aiEngine';
 import { OpenAICompatibleClient } from './ai/openAIClient';
 import { TitleGenerationService } from './services/titleGenerationService';
 import { VersionHistoryService } from './services/VersionHistoryService';
@@ -262,12 +262,11 @@ export function registerClipboardCommands(
         })
     );
 
-    // 清除 AI 模型快取
-    context.subscriptions.push(
-        vscode.commands.registerCommand('quickPrompt.clearModelCache', async () => {
-            await handleClearModelCache(aiEngine);
-        })
-    );
+    if (hasLocalAI(context)) {
+        context.subscriptions.push(
+            vscode.commands.registerCommand('quickPrompt.clearModelCache', () => handleClearModelCache(aiEngine))
+        );
+    }
 
     // 測試 AI 連線（僅 openai-compatible 有意義）
     context.subscriptions.push(
@@ -846,13 +845,17 @@ async function handleTestAIConnection(aiEngine: AIEngine): Promise<void> {
     const enabled = config.get<boolean>('enabled', false);
 
     if (!enabled) {
-        vscode.window.showWarningMessage(
-            'Quick Prompt: AI 功能尚未啟用。請先至設定中開啟 quickPrompt.ai.enabled。'
-        );
+        vscode.window.showWarningMessage(I18n.getMessage('ai.disabled'));
         return;
     }
 
-    const provider = config.get<string>('provider', 'local-qwen');
+    const provider = config.get<string>('provider', 'none');
+    if (provider !== 'openai-compatible' && !(provider === 'local-qwen' && aiEngine.getProvider() === provider)) {
+        vscode.window.showInformationMessage(I18n.getMessage(
+            provider === 'local-qwen' ? 'ai.experimentalOnly' : 'ai.noProvider'
+        ));
+        return;
+    }
 
     if (provider === 'local-qwen') {
         const status = aiEngine.getStatus();

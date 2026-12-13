@@ -1,4 +1,7 @@
 {
+    "ai.noProvider": "当前使用首句标题。如需测试连接，请选择 OpenAI 兼容服务。",
+    "ai.experimentalOnly": "本地模型是诊断版专用的实验功能。当前沿用首句标题。",
+    "ai.disabled": "请先启用 Quick Prompt 的 AI 功能，再测试连接。",
     "message.searchPlaceholder": "搜索 Prompt...",
     "message.copied": "✅ 已复制「{0}」到剪贴板",
     "message.pleaseSelectText": "⚠️ 请先选择文本",

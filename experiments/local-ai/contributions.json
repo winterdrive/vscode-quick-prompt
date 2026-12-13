@@ -1,0 +1,61 @@
+{
+  "properties": {
+    "quickPrompt.ai.localModel": {
+      "type": "string",
+      "enum": [
+        "smollm2-135m",
+        "smollm2-360m",
+        "qwen3-0.6b"
+      ],
+      "default": "qwen3-0.6b",
+      "enumDescriptions": [
+        "%config.ai.localModel.smollm2135m%",
+        "%config.ai.localModel.smollm2360m%",
+        "%config.ai.localModel.qwen3%"
+      ],
+      "description": "%config.ai.localModel.description%",
+      "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
+    },
+    "quickPrompt.ai.enableThinking": {
+      "type": "boolean",
+      "default": false,
+      "description": "%config.ai.enableThinking.description%",
+      "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
+    }
+  },
+  "command": {
+    "command": "quickPrompt.clearModelCache",
+    "title": "%command.clearModelCache.title%",
+    "category": "Quick Prompt",
+    "icon": "$(trash)"
+  },
+  "labels": {
+    "en": {
+      "command.clearModelCache.title": "Clear AI Model Cache",
+      "config.ai.provider.localQwen": "Experimental local model (diagnostic build only)",
+      "config.ai.localModel.description": "Local model for AI features (applies when provider is Local)",
+      "config.ai.localModel.smollm2135m": "SmolLM2 135M (~137 MB) — Fastest, basic quality",
+      "config.ai.localModel.smollm2360m": "SmolLM2 360M (~365 MB) — Balanced (Recommended)",
+      "config.ai.localModel.qwen3": "Qwen3 0.6B (~618 MB) — Best multilingual & Chinese support",
+      "config.ai.enableThinking.description": "Enable Qwen3 thinking mode (deeper reasoning, slower). When off, uses /no_think for faster responses."
+    },
+    "zh-tw": {
+      "command.clearModelCache.title": "清除 AI 模型快取",
+      "config.ai.provider.localQwen": "實驗性本機模型（僅限診斷版）",
+      "config.ai.localModel.description": "AI 功能使用的地端模型（Provider 為「地端」時生效）",
+      "config.ai.localModel.smollm2135m": "SmolLM2 135M（約 137 MB）— 最快，基本品質",
+      "config.ai.localModel.smollm2360m": "SmolLM2 360M（約 365 MB）— 平衡（推薦）",
+      "config.ai.localModel.qwen3": "Qwen3 0.6B（約 618 MB）— 最佳多語言／中文支援",
+      "config.ai.enableThinking.description": "啟用 Qwen3 思考模式（推理更深，較慢）。關閉時使用 /no_think 加快回應速度。"
+    },
+    "zh-cn": {
+      "command.clearModelCache.title": "清除 AI 模型缓存",
+      "config.ai.provider.localQwen": "实验性本地模型（仅限诊断版）",
+      "config.ai.localModel.description": "AI 功能使用的本地模型（Provider 为「本地」时生效）",
+      "config.ai.localModel.smollm2135m": "SmolLM2 135M（约 137 MB）— 最快，基本质量",
+      "config.ai.localModel.smollm2360m": "SmolLM2 360M（约 365 MB）— 均衡（推荐）",
+      "config.ai.localModel.qwen3": "Qwen3 0.6B（约 618 MB）— 最佳多语言／中文支持",
+      "config.ai.enableThinking.description": "启用 Qwen3 思考模式（推理更深，较慢）。关闭时使用 /no_think 加快响应速度。"
+    }
+  }
+}

@@ -69,6 +69,7 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('quickPrompt.ai.enabled') ||
                 e.affectsConfiguration('quickPrompt.ai.provider') ||
+                e.affectsConfiguration('quickPrompt.ai.localModel') ||
                 e.affectsConfiguration('quickPrompt.ai.openaiCompatible')) {
 
                 const nowEnabled = vscode.workspace.getConfiguration('quickPrompt.ai').get<boolean>('enabled', false);

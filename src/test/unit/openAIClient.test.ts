@@ -1,3 +1,4 @@
+import * as http from 'http';
 import * as vscode from 'vscode';
 import { OpenAICompatibleClient } from '../../ai/openAIClient';
 
@@ -48,5 +49,50 @@ describe('OpenAICompatibleClient.chat timeout', () => {
 
         await expect(client.chat([{ role: 'user', content: 'hi' }])).resolves.toBe('ok');
         expect(clearSpy).toHaveBeenCalled();
+    });
+});
+
+describe('OpenAI-compatible titles on hosts without fetch', () => {
+    const originalFetch = global.fetch;
+    let server: http.Server;
+
+    beforeEach(async () => {
+        global.fetch = undefined as any;
+        server = http.createServer();
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        const address = server.address();
+        if (!address || typeof address === 'string') { throw new Error('No test port'); }
+        const config: Record<string, unknown> = {
+            endpoint: 'http://127.0.0.1:' + address.port + '/v1', timeout: 1000
+        };
+        jest.spyOn(vscode.workspace, 'getConfiguration').mockReturnValue({
+            get: (key: string, fallback: unknown) => config[key] ?? fallback
+        } as any);
+    });
+
+    afterEach(async () => {
+        global.fetch = originalFetch;
+        jest.restoreAllMocks();
+        await new Promise<void>(resolve => server.close(() => resolve()));
+    });
+
+    it('posts the prompt to the selected endpoint and reads a UTF-8 response', async () => {
+        let path: string | undefined;
+        let body = '';
+        server.on('request', (req, res) => {
+            path = req.url;
+            req.setEncoding('utf8');
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', () => res.end(JSON.stringify({ choices: [{ message: { content: '摘要' } }] })));
+        });
+        const messages = [{ role: 'user' as const, content: '請整理內容' }];
+        await expect(new OpenAICompatibleClient().chat(messages)).resolves.toBe('摘要');
+        expect(path).toBe('/v1/chat/completions');
+        expect(JSON.parse(body).messages).toEqual(messages);
+    });
+
+    it('aborts when only part of the response body arrives', async () => {
+        server.on('request', (_req, res) => res.write('{'));
+        await expect(new OpenAICompatibleClient().chat([])).rejects.toThrow('Request timed out after 1000ms');
     });
 });

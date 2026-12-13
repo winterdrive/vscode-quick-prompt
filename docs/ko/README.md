@@ -69,7 +69,7 @@ QuickPrompt Skill에는 안정적인 운영을 보장하는 내장 안전 로직
 
 ### 📚 프롬프트 관리
 
-- **🤖 AI 스마트 타이틀**: 로컬 AI(SmolLM2 / Qwen3, 선택 가능)를 사용한 자동 시맨틱 타이틀 생성.
+- **자동 제목**은 프롬프트의 첫 문장을 사용합니다. 원하는 경우 OpenAI 호환 API로 제목을 다듬을 수 있습니다.
 - **🎯 초고속 검색**: `Alt+P`로 프롬프트 검색, Enter로 직접 복사.
 - **🚀 빠른 추가**: 선택한 텍스트 우클릭 → "Quick Add Prompt" (또는 `Alt+Shift+S`).
 - **✏️ 네이티브 편집**: 일반 파일처럼 프롬프트 편집, VSCode 기능 완전 지원.
@@ -215,8 +215,9 @@ AI 모델로 보내기 전에 민감한 데이터를 마스크하세요.
 
 ### AI 기능
 
-- `quickPrompt.ai.enabled`: AI 기능 활성화/비활성화(기본값: `true`)
-- `quickPrompt.ai.autoGenerateTitle`: 자동 타이틀 생성(기본값: `true`)
+기본적으로 첫 문장에서 로컬로 제목을 만듭니다. 제목 생성을 위해 프롬프트를 API로 보내려면 `quickPrompt.ai.openaiCompatible.endpoint`와 `quickPrompt.ai.openaiCompatible.model`을 설정하고 `quickPrompt.ai.provider`에서 `openai-compatible`을 선택한 다음 `quickPrompt.ai.enabled`와 `quickPrompt.ai.features.titleGeneration`을 모두 켜세요. 두 설정의 기본값은 `false`이며 공급자 기본값은 `none`입니다.
+
+일반 버전에는 Transformers.js가 포함되지 않습니다. `local-qwen`은 별도의 진단 빌드에서만 제공하는 실험 기능입니다. 기존 로컬 설정을 유지하면 첫 문장을 사용하며 자동으로 API에 연결하지 않습니다.
 
 ### 클립보드 히스토리
 

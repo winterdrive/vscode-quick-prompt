@@ -69,7 +69,7 @@ QuickPrompt Skill には、安全で安定した動作を保証する組み込�
 
 ### 📚 プロンプト管理
 
-- **🤖 AIスマートタイトル**：ローカル AI（SmolLM2 / Qwen3、選択可能）による自動意味タイトル生成。
+- **自動タイトル**にはプロンプトの最初の文を使います。必要に応じて OpenAI 互換 API で調整できます。
 - **🎯 高速検索**：`Alt+P` でプロンプトを検索、Enter で直接コピー。
 - **🚀 クイック追加**：選択したテキストを右クリック → 「Quick Add Prompt」（または `Alt+Shift+S`）。
 - **✏️ ネイティブ編集**：プロンプトを通常ファイルのように編集、VSCode 機能を完全サポート。
@@ -215,8 +215,9 @@ AI モデルに送信する前に、敏感データをマスク化します。
 
 ### AI 機能
 
-- `quickPrompt.ai.enabled`：AI 機能のオン/オフ（デフォルト：`true`）
-- `quickPrompt.ai.autoGenerateTitle`：タイトルを自動生成（デフォルト：`true`）
+通常はプロンプトの最初の文からローカルでタイトルを作成します。タイトル生成のためにプロンプトを API に送信する場合は、`quickPrompt.ai.openaiCompatible.endpoint` と `quickPrompt.ai.openaiCompatible.model` を設定し、`quickPrompt.ai.provider` で `openai-compatible` を選択して、`quickPrompt.ai.enabled` と `quickPrompt.ai.features.titleGeneration` を有効にしてください。既定値はどちらも `false` で、プロバイダーは `none` です。
+
+通常版には Transformers.js は含まれません。`local-qwen` は診断用ビルド限定の実験機能です。以前のローカル設定では最初の文を使い、API に自動で切り替わることはありません。
 
 ### クリップボード履歴
 

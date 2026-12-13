@@ -90,32 +90,16 @@
                 "quickPrompt.ai.provider": {
                     "type": "string",
                     "enum": [
-                        "local-qwen",
+                        "none",
                         "openai-compatible"
                     ],
-                    "default": "local-qwen",
+                    "default": "none",
                     "enumDescriptions": [
-                        "%config.ai.provider.localQwen%",
+                        "%config.ai.provider.none%",
                         "%config.ai.provider.openaiCompatible%"
                     ],
                     "description": "%config.ai.provider.description%",
                     "when": "config.quickPrompt.ai.enabled"
-                },
-                "quickPrompt.ai.localModel": {
-                    "type": "string",
-                    "enum": [
-                        "smollm2-135m",
-                        "smollm2-360m",
-                        "qwen3-0.6b"
-                    ],
-                    "default": "qwen3-0.6b",
-                    "enumDescriptions": [
-                        "%config.ai.localModel.smollm2135m%",
-                        "%config.ai.localModel.smollm2360m%",
-                        "%config.ai.localModel.qwen3%"
-                    ],
-                    "description": "%config.ai.localModel.description%",
-                    "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
                 },
                 "quickPrompt.ai.openaiCompatible.endpoint": {
                     "type": "string",
@@ -142,12 +126,6 @@
                     "maximum": 60000,
                     "description": "%config.ai.openaiCompatible.timeout.description%",
                     "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == openai-compatible"
-                },
-                "quickPrompt.ai.enableThinking": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "%config.ai.enableThinking.description%",
-                    "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
                 },
                 "quickPrompt.ai.features.titleGeneration": {
                     "type": "boolean",
@@ -341,12 +319,6 @@
                 "command": "quickPrompt.moveDown",
                 "title": "%command.moveDown.title%",
                 "icon": "$(arrow-down)"
-            },
-            {
-                "command": "quickPrompt.clearModelCache",
-                "title": "%command.clearModelCache.title%",
-                "category": "Quick Prompt",
-                "icon": "$(trash)"
             },
             {
                 "command": "quickPrompt.testAIConnection",
@@ -638,7 +610,6 @@
         "vscode-extension-tester": "^8.23.0"
     },
     "dependencies": {
-        "@huggingface/transformers": "^4.3.2",
         "@modelcontextprotocol/sdk": "^1.32.0",
         "zod": "^4.6.7"
     },
