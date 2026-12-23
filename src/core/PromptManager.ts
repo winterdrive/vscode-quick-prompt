@@ -65,6 +65,8 @@ export class PromptManager {
                 titleSource: p.titleSource,
                 order: p.order,
                 meta: p.meta,
+                privacyMeta: p.privacyMeta,
+                ignorePrivacyWarning: p.ignorePrivacyWarning,
             } as Prompt));
 
             this.cachedPrompts = structuredClone(normalized);
@@ -114,7 +116,8 @@ export class PromptManager {
     savePrompts(prompts: Prompt[], expectedVersion: number): number {
         // Check for concurrent modification
         const currentVersion = PathUtils.getMtime(this.promptsFilePath);
-        if (expectedVersion !== 0 && currentVersion !== 0 && currentVersion !== expectedVersion) {
+        if ((expectedVersion !== 0 && currentVersion !== expectedVersion) ||
+            (expectedVersion === 0 && currentVersion !== 0 && this.cachedVersion !== currentVersion)) {
             throw new OptimisticLockError();
         }
 
@@ -133,6 +136,9 @@ export class PromptManager {
         titleSource?: 'user' | 'ai';
     }): Prompt {
         const { prompts, version } = this.loadPrompts();
+        if (!version && fs.existsSync(this.promptsFilePath)) {
+            throw new Error('Cannot create a prompt in an unreadable prompt library.');
+        }
         const today = new Date().toISOString().split('T')[0];
         const newId = this.generatePromptId(prompts);
 

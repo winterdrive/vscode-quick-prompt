@@ -24,12 +24,14 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import * as path from 'path';
 import * as fs from 'fs';
-import { pathToFileURL } from 'url';
+import { PatternEngine } from '../../src/privacy/masking/patternEngine.js';
+import { withWorkspaceWrite } from '../../src/core/workspaceWrite.js';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { z } from 'zod';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { zodToJsonSchema } from './utils/zodToJsonSchema.js';
 import { toMcpResult, createError, sanitizeErrorForClient } from './utils/ResponseFactory.js';
-import { ErrorType } from './types.js';
+import { ErrorType, type ToolResponse } from './types.js';
 import { PromptManager } from '../../src/core/PromptManager.js';
 import { VersionManager } from '../../src/core/VersionManager.js';
 import { PromptTools } from './tools/promptTools.js';
@@ -332,7 +334,7 @@ export class QuickPromptMCPServer {
   private versionTools?: VersionTools;
   private clipboardTools: ClipboardTools;
 
-  constructor(workspaceRoot?: string) {
+  constructor(workspaceRoot?: string, private readonly pinned = false) {
     this.clipboardTools = new ClipboardTools();
     this.server = new Server(
       { name: SERVER_NAME, version: SERVER_VERSION },
@@ -349,7 +351,8 @@ export class QuickPromptMCPServer {
     // Initialize tools with dynamic workspace lookup helpers
     this.promptTools = new PromptTools(
       (name) => this.getWorkspaceData(name),
-      () => this.getAllWorkspacesData()
+      () => this.getAllWorkspacesData(),
+      pinned
     );
     this.versionTools = new VersionTools(
       (name) => this.getWorkspaceData(name)
@@ -379,6 +382,7 @@ export class QuickPromptMCPServer {
   // ── Workspace ─────────────────────────────────────────────────────────────────
 
   getWorkspaceData(workspaceRef?: string): WorkspaceBinding | undefined {
+    if (!workspaceRef && this.workspaces.size !== 1) { return undefined; }
     const ref = workspaceRef || this.primaryWorkspaceId;
     if (!ref) {
       return undefined;
@@ -434,28 +438,22 @@ export class QuickPromptMCPServer {
       .replace(/=+$/g, '');
   }
 
-  private async updateWorkspaceFromRoots(roots: Root[]): Promise<void> {
-    if (!roots || roots.length === 0) {
-      this.log('warning', 'Client did not provide any roots');
-      return;
-    }
-
+  private clearRoots(): void {
     this.workspaces.clear();
     this.primaryWorkspaceId = '';
+  }
 
+  private updateWorkspaceFromRoots(roots: Root[]): void {
+    this.clearRoots();
     const nameCount = new Map<string, number>();
 
     for (let i = 0; i < roots.length; i++) {
       const root = roots[i];
-      let rootPath = root.uri;
-
-      // Strip file:// scheme
-      if (rootPath.startsWith('file://')) {
-        rootPath = rootPath.slice(7);
-        // Handle Windows drive letter: /C:/... → C:/...
-        if (rootPath.startsWith('/') && rootPath.charAt(2) === ':') {
-          rootPath = rootPath.slice(1);
-        }
+      let rootPath: string;
+      try {
+        rootPath = fileURLToPath(root.uri);
+      } catch {
+        continue;
       }
 
       let name = root.name;
@@ -470,7 +468,7 @@ export class QuickPromptMCPServer {
       }
 
       try {
-        const stats = await fs.promises.stat(rootPath);
+        const stats = fs.statSync(rootPath);
         if (stats.isDirectory()) {
           const resolvedPath = path.resolve(rootPath);
           const uri = QuickPromptMCPServer.toWorkspaceUri(resolvedPath);
@@ -504,7 +502,7 @@ export class QuickPromptMCPServer {
 
   // ── Tool call wrapper ─────────────────────────────────────────────────────────
 
-  private async wrap<T>(fn: () => Promise<T> | T) {
+  private async wrap(fn: () => Promise<ToolResponse<unknown>> | ToolResponse<unknown>) {
     if (this.workspaces.size === 0) {
       return toMcpResult(createError(
         ErrorType.NOT_INITIALIZED,
@@ -513,7 +511,7 @@ export class QuickPromptMCPServer {
     }
     try {
       const result = await fn();
-      return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+      return toMcpResult(result);
     } catch (error) {
       return toMcpResult(createError(ErrorType.INTERNAL_ERROR, sanitizeErrorForClient(error)));
     }
@@ -521,7 +519,32 @@ export class QuickPromptMCPServer {
 
   /** Parse and validate tool arguments through the tool's Zod schema. */
   private parseArgs<S extends z.ZodRawShape>(schema: S, args: unknown): z.infer<z.ZodObject<S>> {
-    return z.object(schema).parse(args ?? {});
+    const parsed = z.object(schema).parse(args ?? {});
+    if (this.blockedInPinnedMode(parsed)) {
+      throw new Error('Review this prompt or its history in the editor before using it with an agent.');
+    }
+    return parsed;
+  }
+
+  // A stdio client cannot display the editor's privacy confirmation. Check full
+  // values before truncation, including versions from before a reversible mask.
+  private blockedInPinnedMode(args: Record<string, unknown> | undefined): boolean {
+    if (!this.pinned || !args) { return false; }
+    const sensitive = (value: unknown) => typeof value === 'string' && PatternEngine.detect(value);
+    if ([args.title, args.content, args.name, args.newName].some(sensitive)) { return true; }
+    const ref = args.promptId ?? args.id;
+    if (typeof ref !== 'string' || !ref.includes(':')) { return false; }
+    const ws = this.getWorkspaceData();
+    if (!ws) { return true; }
+    const id = ref.slice(ref.indexOf(':') + 1);
+    const prompt = ws.promptManager.getPrompt(id);
+    if (!prompt || sensitive(prompt.title) || sensitive(prompt.content)) { return true; }
+    if (args.promptId !== undefined) {
+      if (prompt.privacyMeta || PatternEngine.hasMaskedTokens(prompt.content)) { return true; }
+      return ws.versionManager.listVersions(id).versions.some(v =>
+        sensitive(v.content) || sensitive(v.milestone?.label));
+    }
+    return !!prompt.privacyMeta && args.content !== undefined;
   }
 
   // ── Register all MCP handlers ─────────────────────────────────────────────────
@@ -536,7 +559,9 @@ export class QuickPromptMCPServer {
 
     // 2. Tools — list
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: Object.entries(TOOL_DEFS).map(([name, def]) => ({
+      tools: Object.entries(TOOL_DEFS).filter(([name]) =>
+        !this.pinned || name !== 'get_clipboard_item'
+      ).map(([name, def]) => ({
         name,
         description: def.description,
         inputSchema: zodToJsonSchema(def.schema),
@@ -546,7 +571,29 @@ export class QuickPromptMCPServer {
     // 3. Tools — call
     this.server.setRequestHandler(CallToolRequestSchema, async (req) => {
       const { name, arguments: args } = req.params;
-      this.log('debug', `call_tool: ${name}`);
+      this.log('debug', 'call_tool: ' + name);
+      // Hold one lock across the prompt, its version and metadata. Resolve from
+      // validated inputs, using the same workspace priority as the tool classes.
+      const write = <T extends { workspaceId?: string; workspaceUri?: string; workspace?: string;
+          id?: string; promptId?: string }>(schema: z.ZodRawShape, run: (input: T) => Promise<ToolResponse<unknown>>) =>
+        this.wrap(async () => {
+          const input = z.object(schema).parse(args ?? {}) as T;
+          const prefix = (input.id ?? input.promptId)?.split(':')[0];
+          const ws = this.getWorkspaceData(input.workspaceId || input.workspaceUri || input.workspace || prefix);
+          if (!ws) { return createError(ErrorType.NOT_FOUND, 'Select a valid workspace for this operation.'); }
+          return withWorkspaceWrite(path.join(ws.rootPath, '.vscode'), () => {
+            if (this.blockedInPinnedMode(input)) {
+              return createError(ErrorType.VALIDATION_ERROR,
+                'Review this prompt or its history in the editor before using it with an agent.');
+            }
+            return run(input);
+          });
+        });
+
+      for (const ws of this.workspaces.values()) {
+        ws.promptManager.clearCache();
+        ws.versionManager.clearCache();
+      }
 
       switch (name) {
         // ── Prompt Management ──────────────────────────────────────────────
@@ -555,19 +602,19 @@ export class QuickPromptMCPServer {
         case 'get_prompt':
           return this.wrap(() => this.promptTools!.getPrompt(this.parseArgs(TOOL_DEFS.get_prompt.schema, args)));
         case 'create_prompt':
-          return this.wrap(() => this.promptTools!.createPrompt(this.parseArgs(TOOL_DEFS.create_prompt.schema, args)));
+          return write(TOOL_DEFS.create_prompt.schema, this.promptTools!.createPrompt.bind(this.promptTools));
         case 'edit_prompt':
-          return this.wrap(() => this.promptTools!.editPrompt(this.parseArgs(TOOL_DEFS.edit_prompt.schema, args)));
+          return write(TOOL_DEFS.edit_prompt.schema, this.promptTools!.editPrompt.bind(this.promptTools));
         case 'delete_prompt':
-          return this.wrap(() => this.promptTools!.deletePrompt(this.parseArgs(TOOL_DEFS.delete_prompt.schema, args)));
+          return write(TOOL_DEFS.delete_prompt.schema, this.promptTools!.deletePrompt.bind(this.promptTools));
         case 'toggle_pin':
-          return this.wrap(() => this.promptTools!.togglePin(this.parseArgs(TOOL_DEFS.toggle_pin.schema, args)));
+          return write(TOOL_DEFS.toggle_pin.schema, this.promptTools!.togglePin.bind(this.promptTools));
         case 'move_prompt':
-          return this.wrap(() => this.promptTools!.movePrompt(this.parseArgs(TOOL_DEFS.move_prompt.schema, args)));
+          return write(TOOL_DEFS.move_prompt.schema, this.promptTools!.movePrompt.bind(this.promptTools));
         case 'search_prompts_fuzzy':
           return this.wrap(() => this.promptTools!.searchPrompts(this.parseArgs(TOOL_DEFS.search_prompts_fuzzy.schema, args)));
         case 'copy_prompt_content':
-          return this.wrap(() => this.promptTools!.copyPromptContent(this.parseArgs(TOOL_DEFS.copy_prompt_content.schema, args)));
+          return write(TOOL_DEFS.copy_prompt_content.schema, this.promptTools!.copyPromptContent.bind(this.promptTools));
 
         // ── Version History ────────────────────────────────────────────────
         case 'list_versions':
@@ -575,18 +622,21 @@ export class QuickPromptMCPServer {
         case 'get_version':
           return this.wrap(() => this.versionTools!.getVersion(this.parseArgs(TOOL_DEFS.get_version.schema, args)));
         case 'apply_version':
-          return this.wrap(() => this.versionTools!.applyVersion(this.parseArgs(TOOL_DEFS.apply_version.schema, args)));
+          return write(TOOL_DEFS.apply_version.schema, this.versionTools!.applyVersion.bind(this.versionTools));
         case 'delete_version':
-          return this.wrap(() => this.versionTools!.deleteVersion(this.parseArgs(TOOL_DEFS.delete_version.schema, args)));
+          return write(TOOL_DEFS.delete_version.schema, this.versionTools!.deleteVersion.bind(this.versionTools));
         case 'tag_milestone':
-          return this.wrap(() => this.versionTools!.tagMilestone(this.parseArgs(TOOL_DEFS.tag_milestone.schema, args)));
+          return write(TOOL_DEFS.tag_milestone.schema, this.versionTools!.tagMilestone.bind(this.versionTools));
         case 'rename_milestone':
-          return this.wrap(() => this.versionTools!.renameMilestone(this.parseArgs(TOOL_DEFS.rename_milestone.schema, args)));
+          return write(TOOL_DEFS.rename_milestone.schema, this.versionTools!.renameMilestone.bind(this.versionTools));
         case 'remove_milestone':
-          return this.wrap(() => this.versionTools!.removeMilestone(this.parseArgs(TOOL_DEFS.remove_milestone.schema, args)));
+          return write(TOOL_DEFS.remove_milestone.schema, this.versionTools!.removeMilestone.bind(this.versionTools));
 
         // ── Clipboard History ──────────────────────────────────────────────
         case 'get_clipboard_item':
+          if (this.pinned) {
+            return toMcpResult(createError(ErrorType.VALIDATION_ERROR, 'Global clipboard unavailable in pinned mode.'));
+          }
           return this.wrap(() => this.clipboardTools.getClipboardItem(this.parseArgs(TOOL_DEFS.get_clipboard_item.schema, args)));
 
         default:
@@ -679,17 +729,22 @@ export class QuickPromptMCPServer {
     });
 
     // 6. Roots protocol (listen for workspace path changes from clients)
-    this.server.setNotificationHandler(RootsListChangedNotificationSchema, async () => {
-      try {
-        this.log('debug', 'Received roots/list_changed notification, requesting updated roots...');
-        const response = await this.server.listRoots();
-        if (response && 'roots' in response) {
-          await this.updateWorkspaceFromRoots(response.roots);
-        }
-      } catch (error) {
-        this.log('error', 'Failed to get roots from client', sanitizeErrorForClient(error));
-      }
-    });
+    this.server.setNotificationHandler(RootsListChangedNotificationSchema, () => this.refreshRoots());
+  }
+
+  // Clear immediately on a session switch. An older response must not resurrect
+  // the previous worktree while another roots/list request is in flight.
+  private rootsRequest = 0;
+  private async refreshRoots(): Promise<void> {
+    if (this.pinned) { return; }
+    const request = ++this.rootsRequest;
+    this.clearRoots();
+    try {
+      const { roots } = await this.server.listRoots();
+      if (request === this.rootsRequest) { this.updateWorkspaceFromRoots(roots); }
+    } catch {
+      this.log('warning', 'Cannot resolve client roots');
+    }
   }
 
   // ── Connect ──────────────────────────────────────────────────────────────────
@@ -701,20 +756,7 @@ export class QuickPromptMCPServer {
       this.log('info', `Client connected: ${clientVersion?.name ?? '<unknown>'} ${clientVersion?.version ?? ''}`);
 
       if (clientCapabilities?.roots) {
-        try {
-          this.log('debug', 'Client supports MCP Roots, requesting workspace path...');
-          const response = await this.server.listRoots();
-          if (response && 'roots' in response) {
-            await this.updateWorkspaceFromRoots(response.roots);
-          } else {
-            this.log('warning', 'Client did not provide roots');
-          }
-        } catch (error) {
-          this.log('error', 'Failed to get initial roots from client', sanitizeErrorForClient(error));
-          if (!this.getWorkspaceRoot()) {
-            this.log('error', 'Warning: no workspace path — MCP tools will not be available');
-          }
-        }
+        await this.refreshRoots();
       } else {
         this.log('notice', 'Client does not support MCP Roots protocol');
         const workspaceRoot = this.getWorkspaceRoot();

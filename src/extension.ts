@@ -1,5 +1,7 @@
 import { formatErrorForDisplay } from './utils/errorCode';
+import { isAgentsWindow, registerAgentsCommands } from './agentsWindow';
 import * as vscode from 'vscode';
+import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { PromptProvider } from './promptProvider';
 import { ClipboardProvider } from './clipboardProvider';
@@ -33,8 +35,15 @@ async function deployMcpServer(context: vscode.ExtensionContext): Promise<string
         // Read the MCP server source file
         const sourceContent = await vscode.workspace.fs.readFile(sourceFile);
 
-        // Write to the stable path, overwriting any previous version
-        await vscode.workspace.fs.writeFile(targetFile, sourceContent);
+        // A simultaneous editor/agent activation must never expose half a bundle.
+        const temporary = vscode.Uri.joinPath(targetDir, randomUUID() + '.tmp');
+        try {
+            await vscode.workspace.fs.writeFile(temporary, sourceContent);
+            await vscode.workspace.fs.rename(temporary, targetFile, { overwrite: true });
+        } catch (error) {
+            await Promise.resolve(vscode.workspace.fs.delete(temporary)).catch(() => undefined);
+            throw error;
+        }
 
         console.log(`[QuickPrompt] MCP server deployed to stable path: ${path.basename(targetFile.fsPath)}`);
         return targetFile.fsPath.replace(/\\/g, '/');
@@ -51,6 +60,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // Initialize i18n
     await I18n.initialize(context);
+
+    if (isAgentsWindow()) {
+        registerAgentsCommands(context);
+        return;
+    }
 
     // Initialize AI engine (opt-in: only starts if user explicitly enabled)
     const aiEngine = AIEngine.getInstance();

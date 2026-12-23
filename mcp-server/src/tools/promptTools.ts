@@ -1,3 +1,5 @@
+import { PatternEngine } from '../../../src/privacy/masking/patternEngine.js';
+import { createVersionedPrompt } from '../../../src/core/versionedPrompt.js';
 import { OptimisticLockError } from '../../../src/core/PromptManager.js';
 import type { Prompt } from '../../../src/core/types.js';
 import type { ToolResponse, PromptSummary } from '../types.js';
@@ -22,7 +24,8 @@ type PromptIdArgs = { id: string } & WorkspaceRefArgs;
 export class PromptTools {
   constructor(
     private getWorkspace: (workspaceRef?: string) => WorkspaceBinding | undefined,
-    private getAllWorkspaces: () => WorkspaceBinding[]
+    private getAllWorkspaces: () => WorkspaceBinding[],
+    private readonly pinned = false
   ) {}
 
   /**
@@ -41,10 +44,11 @@ export class PromptTools {
   }
 
   private toSummary(p: Prompt, ws: WorkspaceBinding): WorkspacePromptSummary {
+    const hidden = this.pinned && (PatternEngine.detect(p.title) || PatternEngine.detect(p.content));
     return {
       id: this.wrapId(ws, p.id),
-      title: p.title,
-      contentPreview: p.content.length > 100 ? p.content.slice(0, 100) + '...' : p.content,
+      title: hidden ? '[sensitive]' : p.title,
+      contentPreview: hidden ? '[sensitive]' : p.content.length > 100 ? p.content.slice(0, 100) + '...' : p.content,
       use_count: p.use_count,
       pinned: p.pinned ?? false,
       created_at: p.created_at,
@@ -140,22 +144,8 @@ export class PromptTools {
         );
       }
 
-      const prompt = this.withRetry(() =>
-        ws.promptManager.createPrompt(args.title, args.content, {
-          pinned: args.pinned,
-          titleSource: 'user',
-        }),
-      );
-
-      // Create initial version
-      try {
-        ws.versionManager.createVersion(prompt.id, {
-          content: prompt.content,
-          changeType: 'create',
-        });
-      } catch {
-        // Non-critical — prompt is still created
-      }
+      const prompt = createVersionedPrompt(ws.promptManager, ws.versionManager,
+        args.title, args.content, args.pinned);
 
       return createSuccess(this.wrapPrompt(prompt, ws), `Prompt "${prompt.title}" created successfully in workspace "${ws.name}".`);
     } catch (error) {
@@ -192,16 +182,19 @@ export class PromptTools {
         }),
       );
 
-      // Create version if content changed
-      if (args.content && args.content !== current.content) {
-        try {
-          ws.versionManager.createVersion(parsed.actualId, {
-            content: args.content,
-            changeType: 'edit',
-          });
-        } catch {
-          // Non-critical
+      if (args.content !== undefined && args.content !== current.content) {
+        const history = ws.versionManager.loadHistory(parsed.actualId);
+        if (!history.versions.length) {
+          ws.versionManager.createVersion(parsed.actualId, { content: current.content, changeType: 'create' });
         }
+        const version = ws.versionManager.createVersion(parsed.actualId, {
+          content: args.content, changeType: 'edit',
+        });
+        updated.meta = {
+          totalVersions: ws.versionManager.listVersions(parsed.actualId).versions.length,
+          latestVersionId: version.versionId,
+        };
+        ws.promptManager.updateMeta(parsed.actualId, updated.meta);
       }
 
       return createSuccess(this.wrapPrompt(updated, ws), `Prompt "${updated.title}" updated successfully.`);

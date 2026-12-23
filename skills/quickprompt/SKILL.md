@@ -14,7 +14,11 @@ To configure the MCP server for your AI tool:
 2. Run: **QuickPrompt: Show MCP Config**
 3. Follow the instructions for your specific AI tool
 
-## Available Tools (17 total)
+### VS Code Agents Window
+
+Use the editor window for setup. For an isolated session, add `--pin-workspace` to the server arguments with an absolute `--workspace-root` for the selected worktree. Check the returned workspace URI before modifying prompts. If the server is bound to another folder, stop and ask the user to select the correct server. In pinned mode, global clipboard access is unavailable. Respect privacy refusals and use editor review for protected versions. Never use the fallback CLI to bypass a refusal.
+
+## Available Tools (17 in standard mode)
 
 ### Prompt Management (9 tools)
 
