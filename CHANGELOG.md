@@ -2,6 +2,15 @@
 
 All notable changes to the "Quick Prompt" extension will be documented in this file.
 
+## [0.9.1] - Lightweight Titles, Privacy & Dependency Fixes (pre-release) - 2026-12-23
+
+- **change(ai):** the standard extension no longer includes the local AI models (SmolLM2 / Qwen3), which could not load from the packaged extension. Titles use the first sentence of the prompt, or an OpenAI-compatible endpoint if you configure one. Existing `local-qwen` settings fall back to first-sentence titles and never contact an API
+- **change(ai):** remove the `quickPrompt.ai.localModel` and `quickPrompt.ai.enableThinking` settings and the Clear Model Cache command
+- **fix(privacy):** notifications, logs and MCP responses no longer expose file paths, dictionary patterns or raw error details (#85, #86, #88, #93, #94, #95, #96, #97, #98, #99, #100, #101)
+- **fix(ai):** the OpenAI-compatible request timeout also covers a response body that stalls (#103), and the client works on older VS Code hosts without `fetch`
+- **fix(PromptProvider):** release old file watchers when workspace folders change (#87)
+- **fix(deps):** update vulnerable root and MCP dependencies and pin npm 12.2.2, superseding #92 (#108)
+
 ## [0.9.0] - Security & Robustness Fixes (pre-release) - 2026-08-19
 
 - **fix(PromptHoverProvider, VersionItem):** disable command-link trust (`isTrusted`) on hover/tooltip `MarkdownString`s built from user-controlled prompt titles and milestone labels (#68)
