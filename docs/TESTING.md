@@ -38,6 +38,9 @@ and script specifically so it isn't required to keep working that way).
 | `titleGenerationService.test.ts` | Background AI failures log the error type only |
 | `agentsWindow.test.ts` | Host detection, command workflows without TreeView, scoped creation, version retrieval, clipboard preferences, masking and stale writes |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
+| `dataRecovery.test.ts` | Damaged `prompts.json` and history files, through the MCP tools and the editor: usable entries are kept, the original is backed up once, a lost `currentVersionId` is repaired, and nothing is overwritten when the backup fails |
+| `dateUtils.test.ts` | Missing or invalid dates show a placeholder instead of `NaN` |
+| `promptUtils.test.ts` | Automatic titles split on ASCII and full-width sentence punctuation |
 | `versionManager.test.ts` | `VersionManager`: version history CRUD, corrupted/wrong-shape JSON recovery, dedup on unchanged content, milestones, `MAX_VERSIONS` pruning (protects milestones), cache clearing, path-traversal rejection |
 | `versionHistoryService.test.ts` | `VersionHistoryService`: load/reset on corrupted or wrong-shape history, fs-error logging doesn't leak the raw error/path but still rethrows |
 | `versionCommands.test.ts` | **PR #71** — `handleShowVersionDiff` disposes its previous `TextDocumentContentProvider` registration before creating the next one, and viewing two diffs back to back never throws |

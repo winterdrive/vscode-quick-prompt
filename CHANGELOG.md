@@ -2,6 +2,32 @@
 
 All notable changes to the "Quick Prompt" extension will be documented in this file.
 
+## [0.11.0] - VS Code Agents Window Support (pre-release) - 2026-12-23
+
+- **feat(agents):** Quick Prompt is enabled in the VS Code Agents Window, with commands to search, add, copy, insert from history and open prompt versions without the sidebar (#109)
+- **feat(mcp-server):** `--pin-workspace` binds a server to one folder, excludes the global clipboard and hides prompts that match built-in sensitive patterns
+- **change(mcp-server):** the server no longer reuses the last workspace folder by default. Clients without MCP Roots must pass `--workspace-root`, or `--remember-workspace` to keep the previous behaviour. An invalid `--workspace-root` now stops the server
+- **fix(data):** the editor, the Agents Window and MCP servers share a write lock, and a save stops with a conflict message instead of overwriting a newer change
+- **fix(mcp-server):** editing a prompt over MCP keeps its masking details and "ignore warning" choice
+
+## [0.9.2] - Damaged Data Recovery & Title Fixes (pre-release) - 2026-12-23
+
+- **fix(data):** a damaged entry in `prompts.json` no longer hides the whole list, and prompts missing only a title or content are kept (#102)
+- **fix(versions):** damaged version records are skipped, and a current version that no longer exists moves to the newest usable one (#106)
+- **fix(data):** the original file is copied to `<file>.backup.<time>` before damaged data is left out. If the copy fails, loading stops instead of letting the next save overwrite the original. Deleting a prompt also deletes its history backups
+- **fix(privacy):** editing a dictionary rule checks the resulting regular expression, and errors no longer include the rule text (#107)
+- **fix(titles):** automatic titles end at full-width `！` and `？` (#104)
+- **fix(ui):** missing or invalid dates show `—` instead of "NaN days ago" (#105)
+
+## [0.9.1] - Lightweight Titles, Privacy & Dependency Fixes (pre-release) - 2026-12-23
+
+- **change(ai):** the standard extension no longer includes the local AI models (SmolLM2 / Qwen3), which could not load from the packaged extension. Titles use the first sentence of the prompt, or an OpenAI-compatible endpoint if you configure one. Existing `local-qwen` settings fall back to first-sentence titles and never contact an API
+- **change(ai):** remove the `quickPrompt.ai.localModel` and `quickPrompt.ai.enableThinking` settings and the Clear Model Cache command
+- **fix(privacy):** notifications, logs and MCP responses no longer expose file paths, dictionary patterns or raw error details (#85, #86, #88, #93, #94, #95, #96, #97, #98, #99, #100, #101)
+- **fix(ai):** the OpenAI-compatible request timeout also covers a response body that stalls (#103), and the client works on older VS Code hosts without `fetch`
+- **fix(PromptProvider):** release old file watchers when workspace folders change (#87)
+- **fix(deps):** update vulnerable root and MCP dependencies and pin npm 12.2.2, superseding #92 (#108)
+
 ## [0.9.0] - Security & Robustness Fixes (pre-release) - 2026-08-19
 
 - **fix(PromptHoverProvider, VersionItem):** disable command-link trust (`isTrusted`) on hover/tooltip `MarkdownString`s built from user-controlled prompt titles and milestone labels (#68)

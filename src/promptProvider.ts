@@ -1,6 +1,7 @@
 import { assertUnchanged, withWorkspaceWrite } from './core/workspaceWrite';
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { backupDamagedFile, recoverPromptEntries } from './core/dataRecovery';
 import { I18n } from './i18n';
 import { ClipboardManager } from './ClipboardManager';
 import { VersionHistoryService } from './services/VersionHistoryService';
@@ -209,14 +210,16 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
 
                 const snapshot = Buffer.from(content).toString();
                 snapshots.set(config.key, snapshot);
-                let prompts = JSON.parse(snapshot);
+                const prompts = JSON.parse(snapshot);
                 if (!Array.isArray(prompts)) {
                     throw new Error('prompts.json must contain an array');
                 }
+                const { entries, damaged } = recoverPromptEntries(prompts);
+                if (damaged) { backupDamagedFile(config.promptsFilePath); }
                 let needsMigration = false;
                 const today = getTodayISOString();
 
-                const processedPrompts: Prompt[] = prompts.map((p: any) => {
+                const processedPrompts: Prompt[] = entries.map((p: any) => {
                     if ('status' in p) {
                         needsMigration = true;
                     }

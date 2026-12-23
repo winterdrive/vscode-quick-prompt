@@ -15,6 +15,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { VersionHistory, PromptVersion, CreateVersionOptions, PROMPT_CONSTANTS } from './types.js';
 import { PathUtils } from './PathUtils.js';
+import { parseHistory, removeBackups } from './dataRecovery.js';
 
 export class VersionManager {
     private historyDir: string;
@@ -57,37 +58,9 @@ export class VersionManager {
             return { ...emptyHistory, versions: [] };
         }
 
-        try {
-            const content = fs.readFileSync(historyPath, 'utf-8');
-            const parsed: unknown = JSON.parse(content);
-            if (!VersionManager.isValidHistory(parsed)) {
-                throw new Error(`Malformed version history shape for ${promptId}`);
-            }
-            const history: VersionHistory = parsed;
-            this.cache.set(promptId, { history, mtimeMs: currentMtime });
-            return JSON.parse(JSON.stringify(history));
-        } catch {
-            const emptyHistory: VersionHistory = {
-                promptId,
-                versions: [],
-                currentVersionId: '',
-            };
-            return emptyHistory;
-        }
-    }
-
-    /**
-     * Type guard ensuring parsed JSON matches the expected VersionHistory shape,
-     * so a corrupted or unexpectedly-shaped history.json falls back to empty
-     * history instead of throwing later (e.g. `history.versions.find` on undefined).
-     */
-    private static isValidHistory(value: unknown): value is VersionHistory {
-        return (
-            !!value &&
-            typeof value === 'object' &&
-            Array.isArray((value as VersionHistory).versions) &&
-            typeof (value as VersionHistory).currentVersionId === 'string'
-        );
+        const history = parseHistory(fs.readFileSync(historyPath, 'utf-8'), promptId, historyPath);
+        this.cache.set(promptId, { history, mtimeMs: currentMtime });
+        return JSON.parse(JSON.stringify(history));
     }
 
     /**
@@ -289,6 +262,7 @@ export class VersionManager {
             if (fs.existsSync(historyPath)) {
                 fs.unlinkSync(historyPath);
             }
+            removeBackups(historyPath);
         } catch { /* ignore */ }
         this.cache.delete(promptId);
     }

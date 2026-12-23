@@ -2,6 +2,7 @@ import { assertUnchanged, withWorkspaceWrite } from '../core/workspaceWrite';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { PromptVersion, VersionHistory, CreateVersionOptions } from '../types/versionHistory';
+import { parseHistory, removeBackups } from '../core/dataRecovery';
 
 export interface VersionHistoryLocation {
     promptId: string;
@@ -59,20 +60,7 @@ export class VersionHistoryService {
             const historyPath = this.getHistoryPath(location);
             const uri = vscode.Uri.file(historyPath);
             const content = await vscode.workspace.fs.readFile(uri);
-            const parsed: unknown = JSON.parse(content.toString());
-
-            if (!VersionHistoryService.isValidHistory(parsed)) {
-                console.error(`Invalid version history shape for ${promptId}, resetting to empty`);
-                const resetHistory: VersionHistory = {
-                    promptId,
-                    versions: [],
-                    currentVersionId: ''
-                };
-                return resetHistory;
-            }
-
-            const history = parsed;
-            history.promptId = promptId;
+            const history = parseHistory(Buffer.from(content).toString(), promptId, historyPath);
 
             this.snapshots.set(history, Buffer.from(content).toString());
             return history;
@@ -86,30 +74,8 @@ export class VersionHistoryService {
                 };
                 return emptyHistory;
             }
-            if (error instanceof SyntaxError) {
-                // Corrupted JSON file — reset rather than crash the tree view/migration flow
-                console.error(`Failed to parse version history for ${promptId}, resetting to empty: ${formatFsErrorForLog(error)}`);
-                const resetHistory: VersionHistory = {
-                    promptId,
-                    versions: [],
-                    currentVersionId: ''
-                };
-                return resetHistory;
-            }
             throw error;
         }
-    }
-
-    /**
-     * Type guard to ensure parsed JSON matches the expected VersionHistory shape.
-     */
-    private static isValidHistory(value: unknown): value is VersionHistory {
-        return (
-            !!value &&
-            typeof value === 'object' &&
-            Array.isArray((value as VersionHistory).versions) &&
-            typeof (value as VersionHistory).currentVersionId === 'string'
-        );
     }
 
     /**
@@ -372,6 +338,7 @@ export class VersionHistoryService {
             const location = this.resolveLocation(promptId);
             const historyPath = this.getHistoryPath(location);
             const uri = vscode.Uri.file(historyPath);
+            removeBackups(historyPath);
             await withWorkspaceWrite(path.resolve(location.historyDir, '../..'), () =>
                 Promise.resolve(vscode.workspace.fs.delete(uri)));
 
