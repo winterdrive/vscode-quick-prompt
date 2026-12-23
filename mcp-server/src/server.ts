@@ -284,7 +284,7 @@ Array of: \`{ id, pattern, isRegex, label, enabled, note, createdAt, updatedAt }
 2. **Workspace boundary** — all file paths are resolved within the workspace root. No escaping allowed.
 3. **Version protection** — the most recent version cannot be deleted. Milestones are protected from auto-pruning.
 4. **Privacy first** — when handling user content, always offer to mask sensitive data before sharing.
-5. **Backup on corruption** — if prompts.json is corrupted, the system auto-recovers from backup.
+5. **Backup on corruption** — damaged entries are skipped and the original file is kept as prompts.json.backup.<time>.
 
 ---
 

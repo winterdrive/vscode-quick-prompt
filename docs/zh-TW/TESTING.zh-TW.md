@@ -32,6 +32,9 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | `skillGeneratorPathLeak.test.ts` | 找不到 CLI 套件時，不顯示完整安裝路徑 |
 | `titleGenerationService.test.ts` | AI 背景標題產生失敗時只記錄錯誤類別 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
+| `dataRecovery.test.ts` | 透過 MCP 工具與編輯器讀寫損壞的 `prompts.json` 和版本紀錄：保留可用項目、原檔只備份一次、修復失效的 `currentVersionId`，備份失敗時不覆寫原檔 |
+| `dateUtils.test.ts` | 日期缺失或無效時顯示佔位符，不出現 `NaN` |
+| `promptUtils.test.ts` | 自動標題依半形與全形句末標點切分 |
 | `versionManager.test.ts` | `VersionManager`:版本歷史 CRUD、損毀/錯誤格式 JSON 的復原、內容未變時去重、里程碑、`MAX_VERSIONS` 上限修剪(保護里程碑)、清除快取、路徑穿越攻擊拒絕 |
 | `versionHistoryService.test.ts` | `VersionHistoryService`:在損毀或錯誤格式的歷史紀錄時載入/重置,fs 錯誤記錄不洩漏原始錯誤/路徑但仍會重新拋出 |
 | `versionCommands.test.ts` | **PR #71** —— `handleShowVersionDiff` 在建立下一個 `TextDocumentContentProvider` 註冊前會先釋放前一個,連續看兩次版本比對不會拋錯 |

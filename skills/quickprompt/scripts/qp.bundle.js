@@ -24,12 +24,12 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // qp-entry.ts
-var fs4 = __toESM(require("fs"));
-var path4 = __toESM(require("path"));
+var fs5 = __toESM(require("fs"));
+var path5 = __toESM(require("path"));
 
 // src/core/PromptManager.ts
-var path2 = __toESM(require("path"));
-var fs2 = __toESM(require("fs"));
+var path3 = __toESM(require("path"));
+var fs3 = __toESM(require("fs"));
 
 // src/core/types.ts
 var PROMPT_CONSTANTS = {
@@ -115,6 +115,76 @@ var PathUtils = class _PathUtils {
   }
 };
 
+// src/core/dataRecovery.ts
+var fs2 = __toESM(require("fs"));
+var path2 = __toESM(require("path"));
+function backupDamagedFile(file) {
+  const backup = `${file}.backup.${Math.trunc(fs2.statSync(file).mtimeMs)}`;
+  try {
+    fs2.copyFileSync(file, backup, fs2.constants.COPYFILE_EXCL);
+    console.error(`[Quick Prompt] Damaged data found. Original kept as ${path2.basename(backup)}`);
+  } catch (error) {
+    if (error.code !== "EEXIST") {
+      throw error;
+    }
+  }
+}
+function removeBackups(file) {
+  const prefix = `${path2.basename(file)}.backup.`;
+  const directory = path2.dirname(file);
+  if (!fs2.existsSync(directory)) {
+    return;
+  }
+  for (const name of fs2.readdirSync(directory)) {
+    if (name.startsWith(prefix)) {
+      fs2.unlinkSync(path2.join(directory, name));
+    }
+  }
+}
+function recoverPromptEntries(entries) {
+  let damaged = false;
+  const recovered = [];
+  for (const entry of entries) {
+    const { title, content } = entry ?? {};
+    const hasTitle = typeof title === "string";
+    const hasContent = typeof content === "string";
+    if (!hasTitle && title != null || !hasContent && content != null) {
+      damaged = true;
+    }
+    if (!hasTitle && !hasContent) {
+      damaged = true;
+      continue;
+    }
+    recovered.push({
+      ...entry,
+      title: hasTitle ? title : content.trim().split(/\r?\n/)[0].slice(0, 50),
+      content: hasContent ? content : ""
+    });
+  }
+  return { entries: recovered, damaged };
+}
+function isVersion(value) {
+  const version = value;
+  return typeof version?.versionId === "string" && typeof version.content === "string";
+}
+function parseHistory(raw, promptId, historyPath) {
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+  }
+  if (!Array.isArray(parsed?.versions)) {
+    backupDamagedFile(historyPath);
+    return { promptId, versions: [], currentVersionId: "" };
+  }
+  const versions = parsed.versions.filter(isVersion);
+  if (versions.length !== parsed.versions.length) {
+    backupDamagedFile(historyPath);
+  }
+  const currentVersionId = versions.some((v) => v.versionId === parsed.currentVersionId) ? parsed.currentVersionId : versions[0]?.versionId ?? "";
+  return { ...parsed, promptId, versions, currentVersionId };
+}
+
 // src/core/PromptManager.ts
 var OptimisticLockError = class extends Error {
   constructor(message = "File was modified by another process") {
@@ -126,45 +196,46 @@ var PromptManager = class {
   constructor(workspaceRoot) {
     this.cachedPrompts = null;
     this.cachedVersion = 0;
-    this.promptsFilePath = path2.join(workspaceRoot, ".vscode", "prompts.json");
+    this.promptsFilePath = path3.join(workspaceRoot, ".vscode", "prompts.json");
   }
   // ── Read ──────────────────────────────────────────────────────────────────
   /**
    * Load prompts from disk with version tracking.
    */
   loadPrompts() {
-    if (!fs2.existsSync(this.promptsFilePath)) {
+    if (!fs3.existsSync(this.promptsFilePath)) {
       return { prompts: [], version: 0 };
     }
+    let parsed;
     try {
-      const content = fs2.readFileSync(this.promptsFilePath, "utf-8");
-      const parsed = JSON.parse(content);
-      if (!Array.isArray(parsed)) {
-        this.createBackup();
-        return { prompts: [], version: 0 };
-      }
-      const prompts = parsed;
-      const version = PathUtils.getMtime(this.promptsFilePath);
-      const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
-      const normalized = prompts.map((p) => ({
-        id: p.id,
-        title: p.title,
-        content: p.content,
-        use_count: p.use_count ?? 0,
-        last_used: p.last_used || today,
-        created_at: p.created_at || p.last_used || today,
-        pinned: p.pinned ?? false,
-        titleSource: p.titleSource,
-        order: p.order,
-        meta: p.meta
-      }));
-      this.cachedPrompts = structuredClone(normalized);
-      this.cachedVersion = version;
-      return { prompts: normalized, version };
-    } catch (error) {
-      this.createBackup();
+      parsed = JSON.parse(fs3.readFileSync(this.promptsFilePath, "utf-8"));
+    } catch {
+    }
+    if (!Array.isArray(parsed)) {
+      backupDamagedFile(this.promptsFilePath);
       return { prompts: [], version: 0 };
     }
+    const { entries, damaged } = recoverPromptEntries(parsed);
+    if (damaged) {
+      backupDamagedFile(this.promptsFilePath);
+    }
+    const version = PathUtils.getMtime(this.promptsFilePath);
+    const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    const normalized = entries.map((p) => ({
+      id: p.id,
+      title: p.title,
+      content: p.content,
+      use_count: p.use_count ?? 0,
+      last_used: p.last_used || today,
+      created_at: p.created_at || p.last_used || today,
+      pinned: p.pinned ?? false,
+      titleSource: p.titleSource,
+      order: p.order,
+      meta: p.meta
+    }));
+    this.cachedPrompts = structuredClone(normalized);
+    this.cachedVersion = version;
+    return { prompts: normalized, version };
   }
   /**
    * Get prompts (from cache or disk).
@@ -330,25 +401,15 @@ var PromptManager = class {
     const maxId = Math.max(0, ...existingPrompts.map((p) => parseInt(p.id) || 0));
     return (maxId + 1).toString().padStart(PROMPT_CONSTANTS.ID_PADDING_LENGTH, "0");
   }
-  createBackup() {
-    try {
-      if (fs2.existsSync(this.promptsFilePath)) {
-        const backupPath = `${this.promptsFilePath}.backup.${Date.now()}`;
-        fs2.copyFileSync(this.promptsFilePath, backupPath);
-        console.error(`[PromptManager] Created backup: ${path2.basename(backupPath)}`);
-      }
-    } catch {
-    }
-  }
 };
 
 // src/core/VersionManager.ts
-var path3 = __toESM(require("path"));
-var fs3 = __toESM(require("fs"));
-var VersionManager = class _VersionManager {
+var path4 = __toESM(require("path"));
+var fs4 = __toESM(require("fs"));
+var VersionManager = class {
   constructor(workspaceRoot) {
     this.cache = /* @__PURE__ */ new Map();
-    this.historyDir = path3.join(workspaceRoot, ".vscode", ".quickprompt", "history");
+    this.historyDir = path4.join(workspaceRoot, ".vscode", ".quickprompt", "history");
   }
   // ── Read ──────────────────────────────────────────────────────────────────
   /**
@@ -358,7 +419,7 @@ var VersionManager = class _VersionManager {
     const historyPath = this.getHistoryPath(promptId);
     let currentMtime = 0;
     try {
-      const stats = fs3.statSync(historyPath);
+      const stats = fs4.statSync(historyPath);
       currentMtime = stats.mtimeMs;
     } catch {
     }
@@ -377,31 +438,9 @@ var VersionManager = class _VersionManager {
       this.cache.set(promptId, { history: emptyHistory, mtimeMs: 0 });
       return { ...emptyHistory, versions: [] };
     }
-    try {
-      const content = fs3.readFileSync(historyPath, "utf-8");
-      const parsed = JSON.parse(content);
-      if (!_VersionManager.isValidHistory(parsed)) {
-        throw new Error(`Malformed version history shape for ${promptId}`);
-      }
-      const history = parsed;
-      this.cache.set(promptId, { history, mtimeMs: currentMtime });
-      return JSON.parse(JSON.stringify(history));
-    } catch {
-      const emptyHistory = {
-        promptId,
-        versions: [],
-        currentVersionId: ""
-      };
-      return emptyHistory;
-    }
-  }
-  /**
-   * Type guard ensuring parsed JSON matches the expected VersionHistory shape,
-   * so a corrupted or unexpectedly-shaped history.json falls back to empty
-   * history instead of throwing later (e.g. `history.versions.find` on undefined).
-   */
-  static isValidHistory(value) {
-    return !!value && typeof value === "object" && Array.isArray(value.versions) && typeof value.currentVersionId === "string";
+    const history = parseHistory(fs4.readFileSync(historyPath, "utf-8"), promptId, historyPath);
+    this.cache.set(promptId, { history, mtimeMs: currentMtime });
+    return JSON.parse(JSON.stringify(history));
   }
   /**
    * Get version content by ID.
@@ -440,7 +479,7 @@ var VersionManager = class _VersionManager {
     PathUtils.writeJsonFile(historyPath, history);
     let mtimeMs = 0;
     try {
-      mtimeMs = fs3.statSync(historyPath).mtimeMs;
+      mtimeMs = fs4.statSync(historyPath).mtimeMs;
     } catch {
       mtimeMs = Date.now();
     }
@@ -570,9 +609,10 @@ var VersionManager = class _VersionManager {
   deleteHistory(promptId) {
     const historyPath = this.getHistoryPath(promptId);
     try {
-      if (fs3.existsSync(historyPath)) {
-        fs3.unlinkSync(historyPath);
+      if (fs4.existsSync(historyPath)) {
+        fs4.unlinkSync(historyPath);
       }
+      removeBackups(historyPath);
     } catch {
     }
     this.cache.delete(promptId);
@@ -582,8 +622,8 @@ var VersionManager = class _VersionManager {
     if (promptId.includes("..") || promptId.includes("/") || promptId.includes("\\")) {
       throw new Error(`Invalid promptId: ${promptId}`);
     }
-    const safeId = path3.basename(promptId);
-    return path3.join(this.historyDir, `${safeId}.history.json`);
+    const safeId = path4.basename(promptId);
+    return path4.join(this.historyDir, `${safeId}.history.json`);
   }
   generateVersionId() {
     return `v${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -611,8 +651,8 @@ var VersionManager = class _VersionManager {
 function findWorkspaceRoot() {
   let dir = process.cwd();
   for (let i = 0; i < 10; i++) {
-    if (fs4.existsSync(path4.join(dir, ".vscode"))) return dir;
-    const parent = path4.dirname(dir);
+    if (fs5.existsSync(path5.join(dir, ".vscode"))) return dir;
+    const parent = path5.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }

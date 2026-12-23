@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { backupDamagedFile, recoverPromptEntries } from './core/dataRecovery';
 import { I18n } from './i18n';
 import { ClipboardManager } from './ClipboardManager';
 import { VersionHistoryService } from './services/VersionHistoryService';
@@ -199,14 +200,16 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                     }
                 }
 
-                let prompts = JSON.parse(content.toString());
+                const prompts = JSON.parse(content.toString());
                 if (!Array.isArray(prompts)) {
                     throw new Error('prompts.json must contain an array');
                 }
+                const { entries, damaged } = recoverPromptEntries(prompts);
+                if (damaged) { backupDamagedFile(config.promptsFilePath); }
                 let needsMigration = false;
                 const today = getTodayISOString();
 
-                const processedPrompts: Prompt[] = prompts.map((p: any) => {
+                const processedPrompts: Prompt[] = entries.map((p: any) => {
                     if ('status' in p) {
                         needsMigration = true;
                     }

@@ -2,6 +2,15 @@
 
 All notable changes to the "Quick Prompt" extension will be documented in this file.
 
+## [0.9.2] - Damaged Data Recovery & Title Fixes (pre-release) - 2026-12-23
+
+- **fix(data):** a damaged entry in `prompts.json` no longer hides the whole list, and prompts missing only a title or content are kept (#102)
+- **fix(versions):** damaged version records are skipped, and a current version that no longer exists moves to the newest usable one (#106)
+- **fix(data):** the original file is copied to `<file>.backup.<time>` before damaged data is left out. If the copy fails, loading stops instead of letting the next save overwrite the original. Deleting a prompt also deletes its history backups
+- **fix(privacy):** editing a dictionary rule checks the resulting regular expression, and errors no longer include the rule text (#107)
+- **fix(titles):** automatic titles end at full-width `！` and `？` (#104)
+- **fix(ui):** missing or invalid dates show `—` instead of "NaN days ago" (#105)
+
 ## [0.9.1] - Lightweight Titles, Privacy & Dependency Fixes (pre-release) - 2026-12-23
 
 - **change(ai):** the standard extension no longer includes the local AI models (SmolLM2 / Qwen3), which could not load from the packaged extension. Titles use the first sentence of the prompt, or an OpenAI-compatible endpoint if you configure one. Existing `local-qwen` settings fall back to first-sentence titles and never contact an API
