@@ -21,8 +21,12 @@ If you add, rename, or remove a test file, update this doc in the same PR.
 | UI / E2E tests | `npm run test:ui` | Real VS Code + Selenium (`vscode-extension-tester`) driving the packaged extension end to end |
 
 **UI tests require a real, visible VS Code window and take several minutes.**
-They should be run by a human on their own machine, not by an AI agent in a
-sandboxed environment — see "Known limitations" below for why.
+They need a desktop session, take the keyboard focus and replace the clipboard,
+so leave the machine alone while they run, and run one project at a time.
+`src/test/ui/run-ui-tests.cjs` gives them a temporary home folder, so your own
+`~/.quickprompt` clipboard history is neither read nor changed. To run one file or
+use another VS Code cache, compile with `npx tsc -p tsconfig.test.ui.json`, then:
+`node src/test/ui/run-ui-tests.cjs out/test/ui/promptActions.ui.test.js -s D:/ui-test-cache`.
 
 The mcp-server suite is *not* part of the root `npm test` run (its `src/test/`
 files match the root Jest config's `testMatch` glob and happen to also pass
@@ -86,6 +90,7 @@ workspaces).
 | File | Covers |
 |---|---|
 | `quickPrompt.ui.test.ts` | The core interactive flows: sidebar renders, command palette exposes the primary commands, search + copy + use-count increment, opening a prompt from the tree and editing it, Add Prompt (Auto Title / Custom Title), Quick Add from selection, Show MCP Config, Refresh Clipboard History |
+| `promptActions.ui.test.ts` | Regression checks of everyday actions by their result on disk, in the tree and on the clipboard: copy, rename, delete (and cancel), pin, move, milestone and Apply Version, mask and unmask, pinning a clipboard item, prompts written by an agent |
 | `multiRootQuickPrompt.ui.test.ts` | Multi-root workspace behavior through the real UI: flat prompt list for the default scope, scoped search, Quick Add targeting the active editor's workspace root |
 | `securityFixes.ui.test.ts` | **PR #79** (security) — opens a real multi-root workspace with a maliciously-named folder, runs "Show MCP Config", and inspects the actual webview DOM to confirm the payload renders as inert text and never executes. (**PR #68's hover E2E test was removed** — see "Known limitations" below; that fix's coverage lives entirely in the unit tests) |
 | `versionDiff.ui.test.ts` | **PR #71** — clicks through 3 version-history rows back-to-back via real tree interaction, confirms each diff renders correctly with no "failed to show version diff" notification |

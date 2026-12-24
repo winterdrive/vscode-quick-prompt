@@ -2,7 +2,6 @@ import {
     ActivityBar,
     CustomTreeItem,
     CustomTreeSection,
-    DiffEditor,
     EditorView,
     SideBarView,
     VSBrowser,
@@ -243,15 +242,13 @@ async function openVersionDiffAndVerify(
         return titles.some(title => title.includes(diffTitle));
     }, 15_000, `Diff editor titled "${diffTitle}" did not open`);
 
-    const diffEditor = (await new EditorView().openEditor(diffTitle)) as DiffEditor;
-
-    const originalEditor = await diffEditor.getOriginalEditor();
-    const originalText = (await originalEditor.getText()).trim();
-    expect(originalText, `Original (historical) side of "${diffTitle}" diff`).to.equal(expectedHistoricalContent);
-
-    const modifiedEditor = await diffEditor.getModifiedEditor();
-    const modifiedText = (await modifiedEditor.getText()).trim();
-    expect(modifiedText, `Modified (current) side of "${diffTitle}" diff`).to.equal(CURRENT_CONTENT);
+    // Read VS Code's own DOM: extest's DiffEditor selectors do not match 1.96.
+    const sideText = async (side: 'original' | 'modified') => (await driver.executeScript(
+        `const lines = document.querySelector('.editor-instance .monaco-diff-editor .editor.' + arguments[0] + ' .view-lines');
+         return lines ? lines.textContent : '';`, side) as string).replace(/\u00a0/g, ' ').trim();
+    await driver.wait(async () => await sideText('original') === expectedHistoricalContent, 15_000,
+        `Original (historical) side of "${diffTitle}" does not show "${expectedHistoricalContent}"`);
+    expect(await sideText('modified'), `Modified (current) side of "${diffTitle}" diff`).to.equal(CURRENT_CONTENT);
 }
 
 async function assertNoVersionDiffErrorToast(): Promise<void> {

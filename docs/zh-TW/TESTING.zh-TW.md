@@ -19,7 +19,10 @@
 | UI / E2E 測試 | `npm run test:ui` | 用真的 VS Code + Selenium(`vscode-extension-tester`)完整驅動打包好的擴充套件 |
 
 **UI 測試需要一個真的、看得見的 VS Code 視窗,而且要跑好幾分鐘。**
-應該由人在自己的機器上執行,不應該由 AI agent 在沙盒環境裡執行——原因見下方「已知限制」。
+測試需要桌面環境,會搶走鍵盤焦點並覆寫剪貼簿,執行期間請不要操作電腦,也不要同時跑兩個專案。
+`src/test/ui/run-ui-tests.cjs` 會使用暫時的家目錄,不會讀寫你自己的 `~/.quickprompt` 剪貼簿歷史。
+若只想跑一個檔案或改用其他 VS Code 快取位置,先執行 `npx tsc -p tsconfig.test.ui.json`,再執行:
+`node src/test/ui/run-ui-tests.cjs out/test/ui/promptActions.ui.test.js -s D:/ui-test-cache`。
 
 mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `src/test/` 檔案雖然目前
 剛好也符合 root Jest 設定的 `testMatch` glob、也剛好能在 root 的 `ts-jest` 設定下通過,
@@ -80,6 +83,7 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | 檔案 | 涵蓋範圍 |
 |---|---|
 | `quickPrompt.ui.test.ts` | 核心互動流程:側邊欄渲染、command palette 顯示主要指令、搜尋+複製+使用次數遞增、從樹狀圖開啟並編輯 prompt、新增 Prompt(自動標題/自訂標題)、從選取內容快速新增、Show MCP Config、Refresh Clipboard History |
+| `promptActions.ui.test.ts` | 日常操作的回歸測試,從硬碟、樹狀圖與剪貼簿確認結果:複製、重新命名、刪除(含取消)、釘選、移動、里程碑與套用版本、遮罩與還原、釘選剪貼簿項目、AI 代理寫入的 prompt |
 | `multiRootQuickPrompt.ui.test.ts` | 透過真實 UI 測試多根工作區行為:預設 scope 下的扁平 prompt 清單、限定 scope 的搜尋、快速新增以當前編輯器所在工作區為目標 |
 | `securityFixes.ui.test.ts` | **PR #79**(安全性)—— 開一個資料夾名稱惡意命名的真實多根工作區,執行「Show MCP Config」,檢查實際的 webview DOM,確認惡意內容只會渲染成無害文字、不會被執行。(**PR #68 的 hover E2E 測試已移除**——見下方「已知限制」;該修復的涵蓋範圍完全由單元測試把關) |
 | `versionDiff.ui.test.ts` | **PR #71** —— 透過真實的樹狀節點點擊,連續看 3 個版本歷史的差異比對,確認每次都正確渲染、不會跳出「無法顯示版本比對」的通知 |

@@ -9,6 +9,7 @@ All notable changes to the "Quick Prompt" extension will be documented in this f
 - **change(mcp-server):** the server no longer reuses the last workspace folder by default. Clients without MCP Roots must pass `--workspace-root`, or `--remember-workspace` to keep the previous behaviour. An invalid `--workspace-root` now stops the server
 - **fix(data):** the editor, the Agents Window and MCP servers share a write lock, and a save stops with a conflict message instead of overwriting a newer change
 - **fix(mcp-server):** editing a prompt over MCP keeps its masking details and "ignore warning" choice
+- **test(ui):** add regression tests for everyday prompt, version and clipboard actions, and run the UI tests with a temporary home folder
 
 ## [0.9.2] - Damaged Data Recovery & Title Fixes (pre-release) - 2026-12-23
 
