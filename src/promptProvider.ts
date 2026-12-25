@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { backupDamagedFile, recoverPromptEntries } from './core/dataRecovery';
 import { I18n } from './i18n';
+import { getFolders, isAgentsWindow, onDidChooseFolder } from './agents/workspaceFolders';
 import { ClipboardManager } from './ClipboardManager';
 import { VersionHistoryService } from './services/VersionHistoryService';
 import { VersionItem } from './treeItems/VersionItem';
@@ -82,11 +83,13 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
         this.setupWorkspaces();
 
         // 監聽工作區資料夾變化
+        const onFoldersChanged = async () => {
+            this.setupWorkspaces();
+            await this.refresh();
+        };
         context.subscriptions.push(
-            vscode.workspace.onDidChangeWorkspaceFolders(async () => {
-                this.setupWorkspaces();
-                await this.refresh();
-            })
+            vscode.workspace.onDidChangeWorkspaceFolders(onFoldersChanged),
+            onDidChooseFolder(onFoldersChanged)
         );
 
         // 註冊一次性的 watcher 清理器：setupWorkspaces() 會在每次工作區變化時
@@ -105,8 +108,8 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
         this.disposeWatchers();
         this.workspaceConfigs = [];
 
-        const workspaceFolders = vscode.workspace.workspaceFolders;
-        if (workspaceFolders && workspaceFolders.length > 0) {
+        const workspaceFolders = getFolders();
+        if (workspaceFolders.length > 0) {
             // 用來防止重名
             const nameCount = new Map<string, number>();
 
@@ -142,7 +145,7 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                 });
                 this.watchers.push(watcher);
             });
-        } else {
+        } else if (!isAgentsWindow()) {
             // Fallback: Global storage or extension directory
             const promptsFilePath = vscode.Uri.joinPath(this.context.extensionUri, 'prompts.json').fsPath;
             this.workspaceConfigs.push({
@@ -192,8 +195,9 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
         const savedPrompts = new Map<string, string>();
         const loadedWorkspaceKeys = new Set<string>();
         const failedWorkspaceKeys = new Set<string>();
+        const workspaceConfigs = this.workspaceConfigs;
 
-        for (const config of this.workspaceConfigs) {
+        for (const config of workspaceConfigs) {
             try {
                 const uri = vscode.Uri.file(config.promptsFilePath);
 
@@ -273,6 +277,9 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                 failedWorkspaceKeys.add(config.key);
             }
         }
+
+        // The folders changed while loading: the refresh for the new folders provides the prompts.
+        if (workspaceConfigs !== this.workspaceConfigs) { return; }
 
         this.snapshots = snapshots;
         this.savedPrompts = savedPrompts;

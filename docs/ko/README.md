@@ -30,7 +30,9 @@
 
 ## VS Code Agents Window
 
-기본 프로필에 설치한 뒤 명령 팔레트에서 프롬프트를 검색하거나 추가하고 이전 버전과 클립보드 기록을 복사할 수 있습니다. 로컬 폴더 또는 worktree 경로를 확인하고 채팅에 직접 붙여 넣으세요. 이 창에서 적용한 마스킹은 되돌릴 수 없습니다. 보호된 기록은 편집기에서 확인하세요.
+Agents Window에서는 사이드바와 같은 프롬프트, 버전 기록, 클립보드 기록, 버튼, 우클릭 메뉴를 갖춘 패널이 열립니다. 확장은 [기본 프로필](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)에 설치하세요.
+
+세션에 로컬 폴더가 있으면 패널이 자동으로 열리고 해당 폴더 또는 worktree의 프롬프트를 표시합니다. 폴더가 없으면 패널에서 선택할 수 있습니다. 패널을 닫았다면 명령 팔레트에서 **Open Quick Prompt Panel**을 실행하세요. 복사한 프롬프트는 직접 채팅에 붙여 넣어 전송합니다.
 
 [에이전트 설정 예시](../../README.md#agent-tools)처럼 `--workspace-root`와 `--pin-workspace`를 함께 지정하면 MCP의 전역 클립보드 접근이 차단됩니다. 고정하지 않은 상태에서 이전 작업 폴더 캐시를 사용하려면 `--remember-workspace`를 지정하세요.
 

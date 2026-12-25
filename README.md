@@ -30,9 +30,9 @@ It combines a **persistent snippet library** with **clipboard history tracking**
 
 ## VS Code Agents Window
 
-Install Quick Prompt in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window). In the Agents Window, open the Command Palette and use **Search Prompts** (Alt+P, Option+P on macOS), **Add Prompt** (auto or custom title), **Copy Version Content**, or **Copy Clipboard Item**. Select the session’s local folder or worktree by its full path. Use **Choose another folder** if the session folder is missing. Paste the result into chat and review it before sending. Quick Prompt never submits a message.
+Quick Prompt opens a panel in the Agents Window with the same prompts, version history, clipboard history, buttons and right-click menus as the sidebar. Install the extension in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window).
 
-The editor retains the sidebar, selection capture, clipboard polling, reversible masking and version management. Agents Window reads existing clipboard history on demand when enabled. A sensitive value requires confirmation and masking in the picker is permanent. Review protected history in the editor. If a concurrent save reports a conflict, refresh and retry.
+The panel opens by itself when the session has a local folder, and shows the prompts of that folder or worktree. If the session has none, choose a folder in the panel. If you closed the panel, run **Open Quick Prompt Panel** from the Command Palette. Copy a prompt, paste it into the chat and send it yourself: Quick Prompt never submits a message.
 
 ### Agent tools
 

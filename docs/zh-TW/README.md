@@ -30,9 +30,9 @@
 
 ## VS Code Agents Window
 
-請將 Quick Prompt 安裝到[預設設定檔](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。在 Agents Window 的命令選擇區可搜尋 Prompt（Alt+P，macOS 為 Option+P）、新增 Prompt（自動或自訂標題）、複製版本內容或複製剪貼簿項目。請依完整路徑確認本機資料夾或 worktree。若清單未列出目前工作階段的資料夾，可選「選擇其他資料夾」。複製後請自行貼到對話框，確認後再傳送。
+Quick Prompt 會在 Agents Window 開啟面板，Prompt、版本紀錄、剪貼簿歷史、按鈕和右鍵選單都與側邊欄相同。請將擴充功能安裝到[預設設定檔](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。
 
-側邊欄、選取文字擷取、剪貼簿輪詢、可還原的遮罩及完整版本管理保留在編輯器。Agents Window 只在要求時讀取已啟用的剪貼簿歷史。偵測到敏感資訊時需要確認，在選擇器中套用的遮罩無法還原。受保護的版本請回編輯器檢視。若遇到寫入衝突，請重新整理再重試。
+工作階段有本機資料夾時，面板會自動開啟，顯示該資料夾或 worktree 的 Prompt。沒有資料夾時，可在面板中選擇。關閉面板後，可從命令選擇區執行「開啟 Quick Prompt 面板」。複製 Prompt 後請自行貼到對話框送出，Quick Prompt 不會代為傳送訊息。
 
 ### Agent 工具
 

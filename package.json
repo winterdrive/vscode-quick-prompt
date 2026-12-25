@@ -231,6 +231,11 @@
         },
         "commands": [
             {
+                "command": "quickPrompt.openPanel",
+                "title": "%command.openPanel.title%",
+                "icon": "$(list-unordered)"
+            },
+            {
                 "command": "quickPrompt.search",
                 "title": "%command.search.title%",
                 "icon": "$(search)"
@@ -408,22 +413,17 @@
             {
                 "command": "quickPrompt.silentAdd",
                 "key": "alt+shift+s",
-                "mac": "opt+shift+s",
-                "when": "!isSessionsWindow"
+                "mac": "opt+shift+s"
             }
         ],
         "menus": {
             "commandPalette": [
                 {
-                    "command": "quickPrompt.selectScope",
-                    "when": "!isSessionsWindow"
+                    "command": "quickPrompt.openPanel",
+                    "when": "isSessionsWindow"
                 },
                 {
                     "command": "quickPrompt.insert",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.silentAdd",
                     "when": "!isSessionsWindow"
                 },
                 {
@@ -432,10 +432,6 @@
                 },
                 {
                     "command": "quickPrompt.togglePin",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.refresh",
                     "when": "!isSessionsWindow"
                 },
                 {
@@ -459,23 +455,11 @@
                     "when": "!isSessionsWindow"
                 },
                 {
-                    "command": "quickPrompt.clearClipboardHistory",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.refreshClipboard",
-                    "when": "!isSessionsWindow"
-                },
-                {
                     "command": "quickPrompt.moveUp",
                     "when": "!isSessionsWindow"
                 },
                 {
                     "command": "quickPrompt.moveDown",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.testAIConnection",
                     "when": "!isSessionsWindow"
                 },
                 {
@@ -500,14 +484,6 @@
                 },
                 {
                     "command": "quickPrompt.deleteVersion",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.showMcpConfig",
-                    "when": "!isSessionsWindow"
-                },
-                {
-                    "command": "quickPrompt.generateSkill",
                     "when": "!isSessionsWindow"
                 },
                 {
@@ -712,7 +688,8 @@
         "test:coverage": "jest --runInBand --coverage",
         "test:watch": "jest --watch",
         "test:ui:setup": "extest setup-tests",
-        "test:ui": "node -e \"require('fs').rmSync('out/test/ui',{recursive:true,force:true})\" && tsc -p tsconfig.test.ui.json && node src/test/ui/run-ui-tests.cjs"
+        "test:ui": "node -e \"require('fs').rmSync('out/test/ui',{recursive:true,force:true})\" && tsc -p tsconfig.test.ui.json && node src/test/ui/run-ui-tests.cjs",
+        "test:agents": "npm run build:mcp && tsc -p ./ && node src/test/agents/run.mjs"
     },
     "devDependencies": {
         "@types/chai": "^5.2.3",

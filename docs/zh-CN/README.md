@@ -30,7 +30,9 @@
 
 ## VS Code Agents Window
 
-在默认配置文件中安装后，可在命令面板中搜索和添加 Prompt、复制历史版本或剪贴板记录。确认当前会话的本地文件夹或 worktree 路径后，请手动粘贴到聊天框。此处的脱敏无法还原，受保护的版本请在编辑器中查看。
+Quick Prompt 会在 Agents Window 打开面板，Prompt、版本记录、剪贴板历史、按钮和右键菜单都与侧边栏相同。请将扩展安装到[默认配置文件](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。
+
+会话有本地文件夹时，面板会自动打开，显示该文件夹或 worktree 的 Prompt。没有文件夹时，可在面板中选择。关闭面板后，可从命令面板执行「打开 Quick Prompt 面板」。复制 Prompt 后请自行粘贴到聊天框发送。
 
 参考[配置示例](../../README.md#agent-tools)，同时使用 `--workspace-root` 和 `--pin-workspace` 固定工作目录后，MCP 无法访问全局剪贴板。未固定路径时，若要使用旧版的工作目录缓存，请加上 `--remember-workspace`。
 

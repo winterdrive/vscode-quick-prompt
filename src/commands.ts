@@ -34,6 +34,8 @@ import { VersionItem } from './treeItems/VersionItem';
 import * as versionCommands from './commands/versionCommands';
 import { MaskingEngine } from './privacy/maskingEngine';
 import { PatternEngine } from './privacy/masking/patternEngine';
+import { changeFolder } from './agents/treePanel';
+import { isAgentsWindow } from './agents/workspaceFolders';
 
 /**
  * Register all prompt-related commands
@@ -486,7 +488,11 @@ async function handleInsertPrompt(item: PromptItem, promptProvider: PromptProvid
  * Resolve the target workspace for high-frequency create flows without
  * interrupting the user with a workspace picker.
  */
-function resolveQuickCreateWorkspace(promptProvider: PromptProvider): string | undefined {
+async function resolveQuickCreateWorkspace(promptProvider: PromptProvider): Promise<string | undefined> {
+    const key = promptProvider.getQuickCreateWorkspaceKey();
+    // An Agents Window without a session has no folder yet.
+    if (key || !isAgentsWindow() || !await changeFolder()) { return key; }
+    await promptProvider.refresh();
     return promptProvider.getQuickCreateWorkspaceKey();
 }
 
@@ -498,7 +504,7 @@ async function handleAddPrompt(
     promptProvider: PromptProvider,
     fileSystemProvider: PromptFileSystemProvider
 ): Promise<void> {
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -561,7 +567,7 @@ async function handleAddPromptWithTitle(
         return;
     }
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -591,7 +597,7 @@ async function handleSilentAdd(
         return;
     }
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -727,7 +733,7 @@ async function handlePinClipboardItem(
 ): Promise<void> {
     if (!item || !item.item) return;
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;

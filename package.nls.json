@@ -4,6 +4,7 @@
     "view.container.title": "Quick Prompt",
     "view.prompts.name": "Prompts",
     "view.clipboard.name": "Clipboard History",
+    "command.openPanel.title": "Open Quick Prompt Panel",
     "command.search.title": "Search Prompts",
     "command.selectScope.title": "Select Scope",
     "command.insert.title": "Copy Prompt",

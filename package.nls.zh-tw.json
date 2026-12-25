@@ -4,6 +4,7 @@
     "view.container.title": "Quick Prompt",
     "view.prompts.name": "Prompts",
     "view.clipboard.name": "剪貼簿歷史",
+    "command.openPanel.title": "開啟 Quick Prompt 面板",
     "command.search.title": "搜尋 Prompt",
     "command.selectScope.title": "選擇範圍",
     "command.insert.title": "複製 Prompt",

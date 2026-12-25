@@ -1,5 +1,6 @@
 import { formatErrorForDisplay } from './utils/errorCode';
-import { isAgentsWindow, registerAgentsCommands } from './agentsWindow';
+import { isAgentsWindow } from './agents/workspaceFolders';
+import { TreePanel } from './agents/treePanel';
 import * as vscode from 'vscode';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
@@ -60,11 +61,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // Initialize i18n
     await I18n.initialize(context);
-
-    if (isAgentsWindow()) {
-        registerAgentsCommands(context);
-        return;
-    }
 
     // Initialize AI engine (opt-in: only starts if user explicitly enabled)
     const aiEngine = AIEngine.getInstance();
@@ -155,6 +151,16 @@ export async function activate(context: vscode.ExtensionContext) {
     // 這是因為 PromptProvider 構造函數中的 loadPrompts() 是非同步的，
     // 在 registerTreeDataProvider 時可能還未完成載入
     await promptProvider.refresh();
+
+    // The Agents Window does not show the sidebar views, so a tab shows them there.
+    if (isAgentsWindow()) {
+        const panel = new TreePanel(context, 'quickPrompt.panel', [
+            { id: 'quickPromptView', provider: promptProvider, description: () => promptProvider.getScopeDescription() },
+            { id: 'clipboardHistoryView', provider: clipboardProvider }
+        ]);
+        context.subscriptions.push(vscode.commands.registerCommand('quickPrompt.openPanel', () => panel.open()));
+        panel.autoOpen();
+    }
 }
 
 export function deactivate() { }
@@ -210,10 +216,13 @@ function initializeFileSystem(
     // 設定雙向綁定：FileSystem ↔ PromptProvider
     fileSystemProvider.setCallbacks(
         async (id, content) => {
-            await promptProvider.updatePromptContent(id, content);
-
             const prompt = promptProvider.getPrompts().find(p => p.id === id);
-            if (!prompt || prompt.titleSource !== 'ai' || content.trim().length === 0) {
+            if (!prompt) {
+                // For example, the prompt belongs to a folder that is no longer open. The editor keeps the text.
+                throw new Error(I18n.getMessage('message.promptNotLoaded'));
+            }
+            await promptProvider.updatePromptContent(id, content);
+            if (prompt.titleSource !== 'ai' || content.trim().length === 0) {
                 return;
             }
 

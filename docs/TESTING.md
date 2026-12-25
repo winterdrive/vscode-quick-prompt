@@ -19,6 +19,7 @@ If you add, rename, or remove a test file, update this doc in the same PR.
 | Root unit tests | `npm test` | Pure Node/Jest tests for the extension host code, mocking `vscode` via `src/test/__mocks__/vscode.ts` |
 | mcp-server unit tests | `cd mcp-server && npm test` | Isolated Jest config (`mcp-server/jest.config.cjs`) for the MCP server package, which has different module/tsconfig settings than the root and can't share the root's ts-jest config |
 | UI / E2E tests | `npm run test:ui` | Real VS Code + Selenium (`vscode-extension-tester`) driving the packaged extension end to end |
+| Agents Window UI tests | `npm run test:agents` | The panel in the real Agents Window of the installed VS Code (`VSCODE_PATH` selects another one), with real mouse and keyboard input, a temporary profile, home folder and workspace. Parts: `window`, `prompts`, `versions`, `clipboard` and `parity`, which compares every context menu with the sidebar. A full run also fails if a panel command was never used. Run some parts with `npm run test:agents -- prompts versions` |
 
 **UI tests require a real, visible VS Code window and take several minutes.**
 They need a desktop session, take the keyboard focus and replace the clipboard,
@@ -40,7 +41,9 @@ and script specifically so it isn't required to keep working that way).
 | `openAIClient.test.ts` | Response timeouts and loopback tests for UTF-8 and stalled bodies on hosts without fetch |
 | `skillGeneratorPathLeak.test.ts` | Missing CLI bundle errors omit the installation path |
 | `titleGenerationService.test.ts` | Background AI failures log the error type only |
-| `agentsWindow.test.ts` | Host detection, command workflows without TreeView, scoped creation, version retrieval, clipboard preferences, masking and stale writes |
+| `panelMenu.test.ts` | The Agents Window panel shows the menus, buttons and labels declared in `package.json` for every kind of item, and evaluates their `when` conditions |
+| `treePanel.test.ts` | The panel: opening and staying closed, expanding, selecting, running menu commands on the right item, updating changed rows only, tooltips |
+| `promptFileSystem.test.ts` | Saving an edited prompt reports a failure and keeps the text, including after the workspace folder changed |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
 | `dataRecovery.test.ts` | Damaged `prompts.json` and history files, through the MCP tools and the editor: usable entries are kept, the original is backed up once, a lost `currentVersionId` is repaired, and nothing is overwritten when the backup fails |
 | `dateUtils.test.ts` | Missing or invalid dates show a placeholder instead of `NaN` |

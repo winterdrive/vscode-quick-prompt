@@ -29,6 +29,7 @@ export class ClipboardManager {
     private isVSCodeActive: boolean = true;
     private historyLoaded: boolean = false;
     private readonly storagePath: string;
+    private savedAt = 0;
     private readonly configListener: vscode.Disposable;
     private windowStateListener: vscode.Disposable | null = null;
 
@@ -185,6 +186,7 @@ export class ClipboardManager {
             return false;
         }
 
+        if (this.syncFromDisk()) { this._onHistoryChanged.fire(); }
         try {
             const current = await vscode.env.clipboard.readText();
             if (this.shouldAddToHistory(current)) {
@@ -252,6 +254,7 @@ export class ClipboardManager {
      * 新增到歷史
      */
     async addToHistory(content: string, source: 'vscode' | 'external') {
+        this.syncFromDisk();
         if (!this.shouldAddToHistory(content)) {
             return;
         }
@@ -308,6 +311,7 @@ export class ClipboardManager {
      * 從歷史移除
      */
     removeFromHistory(id: string) {
+        this.syncFromDisk();
         const index = this.history.findIndex(item => item.id === id);
         if (index !== -1) {
             this.history.splice(index, 1);
@@ -357,17 +361,44 @@ export class ClipboardManager {
      * 儲存歷史（到 ~/.quickprompt/clipboard-history.json）
      */
     private saveHistory() {
-        fs.promises.writeFile(
-            this.storagePath,
-            JSON.stringify(this.history, null, 2),
-            'utf-8'
-        ).catch(err => console.error(`Failed to save clipboard history file: ${formatFsErrorForLog(err)}`));
+        try {
+            // A rename keeps other windows from reading half a file.
+            const temporary = `${this.storagePath}.${process.pid}.tmp`;
+            fs.writeFileSync(temporary, JSON.stringify(this.history, null, 2), 'utf-8');
+            fs.renameSync(temporary, this.storagePath);
+            this.savedAt = fs.statSync(this.storagePath).mtimeMs;
+        } catch (err) {
+            console.error(`Failed to save clipboard history file: ${formatFsErrorForLog(err)}`);
+        }
+    }
+
+    /**
+     * Takes over changes made by another window, which shares the file. Without this, the last
+     * window to save would drop what the other one added, or bring back what it removed.
+     */
+    private syncFromDisk(): boolean {
+        if (!this.historyLoaded) { return false; }
+        try {
+            const modified = fs.statSync(this.storagePath).mtimeMs;
+            if (modified === this.savedAt) { return false; }
+            const parsed: unknown = JSON.parse(fs.readFileSync(this.storagePath, 'utf-8'));
+            if (!Array.isArray(parsed)) { return false; }
+            const known = new Set(this.history.map(item => item.id));
+            this.savedAt = modified;
+            this.history = parsed;
+            if (parsed.length > 0 && !known.has(parsed[0].id)) { this.lastClipboard = parsed[0].content; }
+            return true;
+        } catch {
+            // Missing or unreadable: keep the history of this window.
+            return false;
+        }
     }
 
     /**
      * 更新指定項目的內容（用於遮罩後寫回）
      */
     updateItemContent(id: string, newContent: string) {
+        this.syncFromDisk();
         const item = this.history.find(i => i.id === id);
         if (!item) { return; }
         item.content = newContent;

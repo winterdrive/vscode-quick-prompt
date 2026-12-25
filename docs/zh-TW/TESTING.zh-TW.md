@@ -17,6 +17,7 @@
 | Root 單元測試 | `npm test` | 針對擴充套件主體程式碼的純 Node/Jest 測試,透過 `src/test/__mocks__/vscode.ts` 模擬 `vscode` 模組 |
 | mcp-server 單元測試 | `cd mcp-server && npm test` | 獨立的 Jest 設定(`mcp-server/jest.config.cjs`),因為 MCP server 套件的模組/tsconfig 設定跟 root 不同,無法共用 root 的 ts-jest 設定 |
 | UI / E2E 測試 | `npm run test:ui` | 用真的 VS Code + Selenium(`vscode-extension-tester`)完整驅動打包好的擴充套件 |
+| Agents Window UI 測試 | `npm run test:agents` | 在已安裝的 VS Code（可用 `VSCODE_PATH` 指定）的真實 Agents Window 以滑鼠與鍵盤操作面板，使用暫時的設定檔、家目錄與工作區。分為 `window`、`prompts`、`versions`、`clipboard` 和 `parity`，其中 `parity` 逐一比對側邊欄的右鍵選單。完整執行時，若有面板命令從未被操作也會失敗。只跑部分：`npm run test:agents -- prompts versions` |
 
 **UI 測試需要一個真的、看得見的 VS Code 視窗,而且要跑好幾分鐘。**
 測試需要桌面環境,會搶走鍵盤焦點並覆寫剪貼簿,執行期間請不要操作電腦,也不要同時跑兩個專案。
@@ -35,7 +36,9 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | `openAIClient.test.ts` | 驗證取得標頭後的逾時保護及沒有 fetch 的舊版主機，使用本機模擬端點測試 UTF-8 和不完整回應 |
 | `skillGeneratorPathLeak.test.ts` | 找不到 CLI 套件時，不顯示完整安裝路徑 |
 | `titleGenerationService.test.ts` | AI 背景標題產生失敗時只記錄錯誤類別 |
-| `agentsWindow.test.ts` | 視窗識別、無側邊欄操作、指定資料夾新增、版本取用、剪貼簿偏好、遮罩與寫入衝突 |
+| `panelMenu.test.ts` | Agents Window 面板依 `package.json` 顯示每種項目的選單、按鈕與名稱，並計算 `when` 條件 |
+| `treePanel.test.ts` | 面板的開啟與保持關閉、展開、選取、對正確項目執行選單命令、只更新有變的列、提示文字 |
+| `promptFileSystem.test.ts` | 儲存編輯中的 Prompt 失敗時會報錯並保留文字，包含切換工作區資料夾之後 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
 | `dataRecovery.test.ts` | 透過 MCP 工具與編輯器讀寫損壞的 `prompts.json` 和版本紀錄：保留可用項目、原檔只備份一次、修復失效的 `currentVersionId`，備份失敗時不覆寫原檔 |
 | `dateUtils.test.ts` | 日期缺失或無效時顯示佔位符，不出現 `NaN` |

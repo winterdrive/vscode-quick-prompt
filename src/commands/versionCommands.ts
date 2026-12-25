@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { VersionItem } from '../treeItems/VersionItem';
 import { VersionHistoryService } from '../services/VersionHistoryService';
 import { PromptProvider } from '../promptProvider';
+import { getPromptUri } from '../promptFileSystem';
 import { I18n } from '../i18n';
 import { executeWithConfirmation } from '../utils';
 
@@ -84,9 +85,8 @@ export async function handleApplyVersion(
     try {
         // No confirmation needed for soft checkout as it is non-destructive until saved
 
-        // Use the virtual file system URI
-        // Pattern: quickprompt:/<promptId>.md
-        const uri = vscode.Uri.parse(`quickprompt:/${item.promptId}.md`);
+        // The same document that editing the prompt opens, so that unsaved changes are found
+        const uri = getPromptUri(item.promptId);
 
         // Open the document
         const document = await vscode.workspace.openTextDocument(uri);

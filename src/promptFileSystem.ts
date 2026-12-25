@@ -1,6 +1,17 @@
 import * as vscode from 'vscode';
 import { Prompt } from './promptProvider';
 
+/** 根據 Prompt ID 生成虛擬 URI：同一個 Prompt 只能有一個 URI，否則會開出兩份文件 */
+export function getPromptUri(promptId: string): vscode.Uri {
+    const colonIndex = promptId.indexOf(':');
+    if (colonIndex !== -1) {
+        const wsName = promptId.substring(0, colonIndex);
+        const actualId = promptId.substring(colonIndex + 1);
+        return vscode.Uri.parse(`quickprompt:/${encodeURIComponent(wsName)}/${encodeURIComponent(actualId)}.md`);
+    }
+    return vscode.Uri.parse(`quickprompt:/${encodeURIComponent(promptId)}.md`);
+}
+
 /**
  * 虛擬檔案系統提供者
  * 將每個 Prompt 映射為一個虛擬檔案 (quickprompt:/xxx.md)
@@ -14,7 +25,7 @@ export class PromptFileSystemProvider implements vscode.FileSystemProvider {
     private fileCache = new Map<string, Uint8Array>();
 
     // 回調函數：用於與 PromptProvider 同步資料
-    private onPromptUpdateCallback?: (id: string, content: string) => void;
+    private onPromptUpdateCallback?: (id: string, content: string) => Promise<void>;
     private getPromptsCallback?: () => Prompt[];
 
     constructor() { }
@@ -23,7 +34,7 @@ export class PromptFileSystemProvider implements vscode.FileSystemProvider {
      * 設定回調函數，讓 FileSystem 可以與 PromptProvider 互動
      */
     setCallbacks(
-        onUpdate: (id: string, content: string) => void,
+        onUpdate: (id: string, content: string) => Promise<void>,
         getPrompts: () => Prompt[]
     ) {
         this.onPromptUpdateCallback = onUpdate;
@@ -51,13 +62,7 @@ export class PromptFileSystemProvider implements vscode.FileSystemProvider {
      * 根據 Prompt ID 生成虛擬 URI
      */
     getUriForPrompt(promptId: string): vscode.Uri {
-        const colonIndex = promptId.indexOf(':');
-        if (colonIndex !== -1) {
-            const wsName = promptId.substring(0, colonIndex);
-            const actualId = promptId.substring(colonIndex + 1);
-            return vscode.Uri.parse(`quickprompt:/${encodeURIComponent(wsName)}/${encodeURIComponent(actualId)}.md`);
-        }
-        return vscode.Uri.parse(`quickprompt:/${encodeURIComponent(promptId)}.md`);
+        return getPromptUri(promptId);
     }
 
     /**
@@ -139,17 +144,15 @@ export class PromptFileSystemProvider implements vscode.FileSystemProvider {
         return content;
     }
 
-    writeFile(uri: vscode.Uri, content: Uint8Array, options: { create: boolean; overwrite: boolean }): void {
+    async writeFile(uri: vscode.Uri, content: Uint8Array, options: { create: boolean; overwrite: boolean }): Promise<void> {
         const promptId = this.getPromptIdFromUri(uri);
         const textContent = new TextDecoder().decode(content);
 
+        // 等待 PromptProvider 寫入完成：失敗時編輯器會保留未儲存的內容
+        await this.onPromptUpdateCallback?.(promptId, textContent);
+
         // 更新快取
         this.fileCache.set(uri.path, content);
-
-        // 通知 PromptProvider 更新資料
-        if (this.onPromptUpdateCallback) {
-            this.onPromptUpdateCallback(promptId, textContent);
-        }
 
         // 觸發檔案變更事件
         this._emitter.fire([{
