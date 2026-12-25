@@ -262,6 +262,18 @@ export const commands = {
     executeCommand: jest.fn(),
 }
 
+export const ViewColumn = { One: 1 } as const
+
+export enum FileChangeType {
+    Changed = 1,
+    Created = 2,
+    Deleted = 3,
+}
+
+export class CancellationTokenSource {
+    token = {}
+}
+
 export const env = {
     clipboard: {
         readText: jest.fn(() => Promise.resolve('')),

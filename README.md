@@ -28,6 +28,32 @@ It combines a **persistent snippet library** with **clipboard history tracking**
 
 ---
 
+## VS Code Agents Window
+
+Quick Prompt opens a panel in the Agents Window with the same prompts, version history, clipboard history, buttons and right-click menus as the sidebar. Install the extension in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window).
+
+The panel opens by itself when the session has a local folder, and shows the prompts of that folder or worktree. If the session has none, choose a folder in the panel. If you closed the panel, run **Open Quick Prompt Panel** from the Command Palette. Copy a prompt, paste it into the chat and send it yourself: Quick Prompt never submits a message.
+
+### Agent tools
+
+For a harness that supports local stdio MCP, run **Show MCP Config** in the editor to get the server path. In the harness configuration, use Node.js 18+ and replace both paths below with absolute local paths. This example uses VS Code’s `mcp.json` format.
+
+```json
+{
+  "servers": {
+    "quickprompt": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/mcp/index.js", "--workspace-root", "/absolute/path/to/worktree", "--pin-workspace"]
+    }
+  }
+}
+```
+
+Enable the server in the selected harness. Check `list_prompts` and the workspace URI before writing. Use `search_prompts_fuzzy`, `create_prompt`, `get_prompt`, `list_versions` and `apply_version` with the returned IDs. Pinned mode ignores client root changes and excludes the global clipboard. It blocks access to protected history and screens for built-in sensitive patterns. Only connect trusted clients to folders whose prompts they may read.
+
+Without pinning, MCP Roots can change the active workspace. Specify a workspace for multi-root creation. Clients without Roots must supply a path or opt into the previous cache behavior with `--remember-workspace`. An unbound server no longer reuses another session’s folder by default. Tool and skill availability depends on the harness.
+
 ## 🔌 New in v0.3.0: AI Agent Integration (MCP)
 
 **Full Model Context Protocol (MCP) support is now here.** Stop copy-pasting—let your AI assistant (Cursor, Copilot, Claude, etc.) manage your prompts directly with native tools.
@@ -69,7 +95,7 @@ One-click configuration for every major AI tool. Run: `Quick Prompt: Show MCP Co
 
 ### 📚 Prompt Management
 
-- **🤖 AI-Powered Titles**: Automatic semantic title generation using local AI (SmolLM2 / Qwen3, user-selectable).
+- **Automatic titles** use the first sentence of a prompt. You can optionally refine them through an OpenAI-compatible endpoint.
 - **🎯 Lightning Fast Search**: Press `Alt+P` to search prompts, hit Enter to copy.
 - **🚀 Quick Add**: Right-click selected text → "Quick Add Prompt" (or press `Alt+Shift+S`).
 - **✏️ Native Editing**: Edit prompts like regular files with full VSCode support.
@@ -258,8 +284,9 @@ Open VSCode Settings and search for "Quick Prompt":
 
 #### AI Features
 
-- `quickPrompt.ai.enabled`: Enable/disable AI-powered features (default: `true`)
-- `quickPrompt.ai.autoGenerateTitle`: Automatically generate titles using AI (default: `true`)
+Quick Prompt generates titles locally from the first sentence. To send prompt text to an API for title suggestions, configure `quickPrompt.ai.openaiCompatible.endpoint` and `quickPrompt.ai.openaiCompatible.model`, select `openai-compatible` for `quickPrompt.ai.provider`, and enable both `quickPrompt.ai.enabled` and `quickPrompt.ai.features.titleGeneration`. Both switches default to `false` and the provider defaults to `none`.
+
+The standard extension does not include Transformers.js. The `local-qwen` provider is experimental and available only in a separate diagnostic build. Old local settings keep first-sentence titles without contacting an API.
 
 ### File Location
 

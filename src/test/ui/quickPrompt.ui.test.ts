@@ -253,7 +253,7 @@ describe('Quick Prompt - UI / E2E', function () {
 
         await new EditorView().closeAllEditors();
         await driver.sleep(500);
-        await new Workbench().executeCommand('File: New Text File');
+        await new Workbench().executeCommand('File: New Untitled Text File');
         await driver.sleep(1000);
 
         const editorArea = await driver.findElement(By.css('.editor-container .monaco-editor .view-lines'));
@@ -319,7 +319,7 @@ describe('Quick Prompt - UI / E2E', function () {
         await driver.sleep(300);
 
         // Open a new editor on top of whatever is open — no closeAllEditors needed
-        await new Workbench().executeCommand('File: New Text File');
+        await new Workbench().executeCommand('File: New Untitled Text File');
         await driver.sleep(1000);
 
         // Click into the editor area to ensure focus before setText

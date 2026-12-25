@@ -28,6 +28,14 @@
 
 ---
 
+## VS Code Agents Window
+
+Quick Prompt 会在 Agents Window 打开面板，Prompt、版本记录、剪贴板历史、按钮和右键菜单都与侧边栏相同。请将扩展安装到[默认配置文件](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。
+
+会话有本地文件夹时，面板会自动打开，显示该文件夹或 worktree 的 Prompt。没有文件夹时，可在面板中选择。关闭面板后，可从命令面板执行「打开 Quick Prompt 面板」。复制 Prompt 后请自行粘贴到聊天框发送。
+
+参考[配置示例](../../README.md#agent-tools)，同时使用 `--workspace-root` 和 `--pin-workspace` 固定工作目录后，MCP 无法访问全局剪贴板。未固定路径时，若要使用旧版的工作目录缓存，请加上 `--remember-workspace`。
+
 ## 🔌 v0.3.0 重大更新：AI Agent 深度整合 (MCP)
 
 **完整的 Model Context Protocol (MCP) 支持已可使用。** 彻底摆脱手动复制粘贴 — 让您的 AI 助手（Cursor, Copilot, Claude 等）通过原生工具直接管理您的提示词。
@@ -69,7 +77,7 @@ QuickPrompt Skill 内置防呆与安全逻辑，确保 AI 在执行时稳定可�
 
 ### 📚 提示词管理 (Prompt Management)
 
-- **🤖 AI 智能标题**：使用本地 AI 模型（SmolLM2 / Qwen3，可自选）自动生成语义化标题。
+- **自动标题**会提取 Prompt 首句，也可以自行配置 OpenAI 兼容端点来调整标题。
 - **🎯 极速搜索**：按 `Alt+P` 搜索 Prompt，按 Enter 直接复制。
 - **🚀 快速添加**：选中文本按 `Alt+Shift+S` 立即新建。
 - **✏️ 原生编辑**：像编辑一般文件一样编辑 Prompt，完整支持 VSCode 功能。
@@ -214,8 +222,9 @@ QuickPrompt Skill 内置防呆与安全逻辑，确保 AI 在执行时稳定可�
 
 ### AI 功能设置
 
-- `quickPrompt.ai.enabled`: 启用/停用 AI 功能（预设：`true`）
-- `quickPrompt.ai.autoGenerateTitle`: 自动生成标题（预设：`true`）
+Quick Prompt 默认在本地提取首句作为标题。若要将 Prompt 内容发送给 API 生成标题，请配置 `quickPrompt.ai.openaiCompatible.endpoint` 和 `quickPrompt.ai.openaiCompatible.model`，将 `quickPrompt.ai.provider` 设为 `openai-compatible`，并开启 `quickPrompt.ai.enabled` 和 `quickPrompt.ai.features.titleGeneration`。两个开关默认为 `false`，来源默认为 `none`。
+
+通用版不含 Transformers.js。`local-qwen` 是独立诊断版的实验功能。沿用旧本地设置时，通用版会保留首句标题，不会自动改用 API。
 
 ### 剪贴板设置
 

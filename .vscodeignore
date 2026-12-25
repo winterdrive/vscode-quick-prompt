@@ -1,5 +1,9 @@
 # 原始碼（只打包編譯後的 dist/）
 src/**
+experiments/**
+# Exclude stale worker files from older checkouts and experimental builds.
+dist/ai/aiWorker.*
+dist/ai/node_modules/**
 tsconfig.json
 *.map
 tools/**
@@ -20,10 +24,12 @@ dist-test/**
 .claude/**
 .github/**
 .gitignore
+.git
 .git/**
 
 # 依賴
 node_modules/**
+mcp-server/node_modules/**
 package-lock.json
 
 # 其他

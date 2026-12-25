@@ -1,0 +1,25 @@
+/** Webviews cannot use VS Code's icon font, so the icons of the sidebar are drawn here (16x16 strokes). */
+export const ICONS: Record<string, string> = {
+    'chevron': 'M6 4l4 4-4 4',
+    'folder-opened': 'M2 13V3h4l1.5 2H13v2M2 13l2.5-6H15l-2.5 6z',
+    'refresh': 'M13 8a5 5 0 11-1.5-3.5M13 2v3h-3',
+    'copy': 'M5 5V2h8v9h-3M3 5h7v9H3z',
+    'cloud-download': 'M4.5 11a3 3 0 01.3-6 4 4 0 017.4 1.2A2.5 2.5 0 0112 11M8 7.5V14M5.8 11.8L8 14l2.2-2.2',
+    'gear': 'M8 5.8a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10.8l-1.4 1.4',
+    'search': 'M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9M10.3 10.3L14 14',
+    'filter': 'M2 3h12l-4.5 5.5V13l-3-1.5v-3z',
+    'add': 'M8 3v10M3 8h10',
+    'clear-all': 'M6 4h8M6 8h4M6 12h8M2 6l3 4M5 6l-3 4',
+    'trash': 'M3 4h10M6 4V2.5h4V4M4.5 4l.5 9.5h6l.5-9.5M7 6.5v4.5M9 6.5v4.5',
+    'pin': 'M6 2h4M6.5 2v5L4 9.5h8L9.5 7V2M8 9.5V14',
+    'tag': 'M2 2h6l6 6-6 6-6-6zM5 4.5v1',
+    'edit': 'M3 13l1-3.5L11 2.5l2.5 2.5-7 7zM9.5 4l2.5 2.5',
+    'flame': 'M8 2c.5 3 4 4 4 8a4 4 0 01-8 0c0-2 1-3 2-4 .3 1.5 1 2 1.5 2C8 6 7 4 8 2',
+    'star-full': 'M8 2l1.8 4 4.2.4-3.2 2.9 1 4.2L8 11.3l-3.8 2.2 1-4.2L2 6.4 6.2 6z',
+    'circle-filled': 'M8 4a4 4 0 100 8 4 4 0 000-8M8 5a3 3 0 100 6 3 3 0 000-6M8 6a2 2 0 100 4 2 2 0 000-4M8 7a1 1 0 100 2 1 1 0 000-2',
+    'circle-outline': 'M8 3.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9',
+    'shield': 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z',
+    'history': 'M3 8a5 5 0 101.5-3.5M3 2v3h3M8 5v3l2 1.5',
+    'pass-filled': 'M8 2a6 6 0 100 12A6 6 0 008 2M5 8l2 2 4-4',
+    'sparkle': 'M7 3l1.2 3.8L12 8l-3.8 1.2L7 13l-1.2-3.8L2 8l3.8-1.2zM12.5 2v3M11 3.5h3'
+};

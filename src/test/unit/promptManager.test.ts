@@ -293,6 +293,14 @@ describe('PromptManager', () => {
     // ── clearCache ────────────────────────────────────────────────────────────
 
     describe('clearCache', () => {
+        it('invalidates cached prompts after a different writer updates the file', () => {
+            manager.createPrompt('Old', 'before');
+            writePrompts(tmpDir, [{ id: '001', title: 'New', content: 'after' } as Prompt]);
+            const time = new Date(Date.now() + 2000);
+            fs.utimesSync(path.join(tmpDir, '.vscode', 'prompts.json'), time, time);
+            expect(manager.getPrompt('001')?.content).toBe('after');
+        });
+
         it('forces re-read from disk after cache clear', () => {
             manager.createPrompt('Cached', 'x');
             manager.clearCache();

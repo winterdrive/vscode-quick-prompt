@@ -1,3 +1,4 @@
+import { formatErrorForDisplay } from './utils/errorCode';
 import * as vscode from 'vscode';
 import * as path from 'path';
 
@@ -25,7 +26,7 @@ import { ClipboardManager } from './ClipboardManager';
 import { PromptFileSystemProvider } from './promptFileSystem';
 import { I18n } from './i18n';
 import { getPromptQuickPickIcon, sortPrompts, generateAutoTitle, getRelativeTime, executeWithConfirmation } from './utils';
-import { AIEngine } from './ai/aiEngine';
+import { AIEngine, hasLocalAI } from './ai/aiEngine';
 import { OpenAICompatibleClient } from './ai/openAIClient';
 import { TitleGenerationService } from './services/titleGenerationService';
 import { VersionHistoryService } from './services/VersionHistoryService';
@@ -33,6 +34,8 @@ import { VersionItem } from './treeItems/VersionItem';
 import * as versionCommands from './commands/versionCommands';
 import { MaskingEngine } from './privacy/maskingEngine';
 import { PatternEngine } from './privacy/masking/patternEngine';
+import { changeFolder } from './agents/treePanel';
+import { isAgentsWindow } from './agents/workspaceFolders';
 
 /**
  * Register all prompt-related commands
@@ -261,12 +264,11 @@ export function registerClipboardCommands(
         })
     );
 
-    // 清除 AI 模型快取
-    context.subscriptions.push(
-        vscode.commands.registerCommand('quickPrompt.clearModelCache', async () => {
-            await handleClearModelCache(aiEngine);
-        })
-    );
+    if (hasLocalAI(context)) {
+        context.subscriptions.push(
+            vscode.commands.registerCommand('quickPrompt.clearModelCache', () => handleClearModelCache(aiEngine))
+        );
+    }
 
     // 測試 AI 連線（僅 openai-compatible 有意義）
     context.subscriptions.push(
@@ -486,7 +488,11 @@ async function handleInsertPrompt(item: PromptItem, promptProvider: PromptProvid
  * Resolve the target workspace for high-frequency create flows without
  * interrupting the user with a workspace picker.
  */
-function resolveQuickCreateWorkspace(promptProvider: PromptProvider): string | undefined {
+async function resolveQuickCreateWorkspace(promptProvider: PromptProvider): Promise<string | undefined> {
+    const key = promptProvider.getQuickCreateWorkspaceKey();
+    // An Agents Window without a session has no folder yet.
+    if (key || !isAgentsWindow() || !await changeFolder()) { return key; }
+    await promptProvider.refresh();
     return promptProvider.getQuickCreateWorkspaceKey();
 }
 
@@ -498,7 +504,7 @@ async function handleAddPrompt(
     promptProvider: PromptProvider,
     fileSystemProvider: PromptFileSystemProvider
 ): Promise<void> {
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -561,7 +567,7 @@ async function handleAddPromptWithTitle(
         return;
     }
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -591,7 +597,7 @@ async function handleSilentAdd(
         return;
     }
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -727,7 +733,7 @@ async function handlePinClipboardItem(
 ): Promise<void> {
     if (!item || !item.item) return;
 
-    const targetWorkspace = resolveQuickCreateWorkspace(promptProvider);
+    const targetWorkspace = await resolveQuickCreateWorkspace(promptProvider);
     if (!targetWorkspace) {
         vscode.window.showWarningMessage('Quick Prompt: No workspace available to save the prompt.');
         return;
@@ -827,8 +833,8 @@ async function handleClearModelCache(aiEngine: AIEngine): Promise<void> {
             await aiEngine.clearModelCache();
             vscode.window.showInformationMessage(I18n.getMessage('message.modelCacheCleared'));
         } catch (error) {
-            console.error('[Commands] Failed to clear model cache:', error);
-            vscode.window.showErrorMessage(`Failed to clear cache: ${error}`);
+            console.error(`[Commands] Failed to clear model cache: ${formatErrorForDisplay(error)}`);
+            vscode.window.showErrorMessage(I18n.getMessage('message.modelCacheClearFailed', formatErrorForDisplay(error)));
         }
     }
 }
@@ -845,13 +851,17 @@ async function handleTestAIConnection(aiEngine: AIEngine): Promise<void> {
     const enabled = config.get<boolean>('enabled', false);
 
     if (!enabled) {
-        vscode.window.showWarningMessage(
-            'Quick Prompt: AI 功能尚未啟用。請先至設定中開啟 quickPrompt.ai.enabled。'
-        );
+        vscode.window.showWarningMessage(I18n.getMessage('ai.disabled'));
         return;
     }
 
-    const provider = config.get<string>('provider', 'local-qwen');
+    const provider = config.get<string>('provider', 'none');
+    if (provider !== 'openai-compatible' && !(provider === 'local-qwen' && aiEngine.getProvider() === provider)) {
+        vscode.window.showInformationMessage(I18n.getMessage(
+            provider === 'local-qwen' ? 'ai.experimentalOnly' : 'ai.noProvider'
+        ));
+        return;
+    }
 
     if (provider === 'local-qwen') {
         const status = aiEngine.getStatus();

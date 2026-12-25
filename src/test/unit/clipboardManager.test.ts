@@ -206,24 +206,18 @@ describe('ClipboardManager fs error logging (PR #74 regression)', () => {
     });
 
     it('does not leak the absolute storage path in logs when saveHistory fails to write the file', async () => {
-        const fsError = Object.assign(
-            new Error(`EACCES: permission denied, open '${fakePath}'`),
-            { code: 'EACCES' }
-        );
-        jest.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(fsError);
         const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
         const manager = new ClipboardManager(makeContext());
         await flushMicrotasks();
 
+        // A folder in place of the file makes every save fail.
+        fs.mkdirSync(path.join(tmpDir, '.quickprompt', 'clipboard-history.json'));
         readText.mockResolvedValue('Some long enough content to store');
         await manager.checkClipboard('external');
-        await flushMicrotasks();
 
         const loggedMessages = errorSpy.mock.calls.map(call => call.join(' '));
-        expect(loggedMessages.some(msg => msg.includes('EACCES'))).toBe(true);
-        expect(loggedMessages.some(msg => msg.includes('fakeuser'))).toBe(false);
-        expect(loggedMessages.some(msg => msg.includes(fakePath))).toBe(false);
+        expect(loggedMessages.some(msg => msg.startsWith('Failed to save clipboard history file: '))).toBe(true);
+        expect(loggedMessages.some(msg => msg.includes(path.basename(tmpDir)))).toBe(false);
 
         manager.dispose();
     });
@@ -253,5 +247,57 @@ describe('ClipboardManager.dispose', () => {
         manager.dispose();
 
         expect(disposeSpy).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('ClipboardManager in two windows', () => {
+    let tmpDir: string;
+    let first: ClipboardManager;
+    let second: ClipboardManager;
+    const contents = (manager: ClipboardManager) => manager.getHistory().map(item => item.content);
+    const copy = async (text: string, ...managers: ClipboardManager[]) => {
+        readText.mockResolvedValue(text);
+        for (const manager of managers) { await manager.checkClipboard('external'); }
+    };
+
+    beforeEach(async () => {
+        tmpDir = fs.mkdtempSync(path.join(realOs.tmpdir(), 'cm-windows-'));
+        homedirMock.mockReturnValue(tmpDir);
+        readText.mockReset().mockResolvedValue('');
+        first = new ClipboardManager(makeContext());
+        second = new ClipboardManager(makeContext());
+        await flushMicrotasks();
+    });
+    afterEach(() => {
+        first.dispose();
+        second.dispose();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        jest.clearAllMocks();
+    });
+
+    it('keeps what the other window recorded, without duplicates', async () => {
+        await copy('copied in the first window', first);
+        await copy('copied in the second window', second, first);
+        expect(contents(first)).toEqual(['copied in the second window', 'copied in the first window']);
+        expect(contents(second)).toEqual(contents(first));
+    });
+
+    it('does not bring back an entry that the other window removed', async () => {
+        await copy('an entry to remove', first, second);
+        first.removeFromHistory(first.getHistory()[0].id);
+        await copy('an entry to remove', first, second);
+        expect(contents(first)).toEqual([]);
+        expect(contents(second)).toEqual([]);
+    });
+
+    it('notices a change of the other window that has the same modification time', async () => {
+        const setTime = () => fs.utimesSync(path.join(tmpDir, '.quickprompt', 'clipboard-history.json'), 1_000_000, 1_000_000);
+        await copy('an entry to remove', first, second);
+        setTime();
+        await copy('', first, second);
+        first.removeFromHistory(first.getHistory()[0].id);
+        setTime();
+        await copy('', second);
+        expect(contents(second)).toEqual([]);
     });
 });

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import { getFolders } from '../agents/workspaceFolders';
 
 export type SkillGenerationResult =
     | { status: 'generated'; target: string; projectRoot: string; skillPaths: string[] }
@@ -10,8 +11,8 @@ export type SkillGenerationResult =
 
 export class SkillGenerator {
     public static async getProjectRoot(): Promise<string | undefined> {
-        const workspaceFolders = vscode.workspace.workspaceFolders;
-        if (!workspaceFolders || workspaceFolders.length === 0) {
+        const workspaceFolders = getFolders();
+        if (workspaceFolders.length === 0) {
             return undefined;
         }
         if (workspaceFolders.length === 1) {
@@ -29,8 +30,8 @@ export class SkillGenerator {
     }
 
     public static async generateSkill(context: vscode.ExtensionContext): Promise<SkillGenerationResult> {
-        const workspaceFolders = vscode.workspace.workspaceFolders;
-        if (!workspaceFolders || workspaceFolders.length === 0) {
+        const workspaceFolders = getFolders();
+        if (workspaceFolders.length === 0) {
             vscode.window.showErrorMessage('No workspace opened.');
             return { status: 'no_workspace' };
         }
@@ -171,7 +172,7 @@ export class SkillGenerator {
     private static getQpBundleContent(context: vscode.ExtensionContext): string {
         const bundlePath = path.join(context.extensionPath, 'dist', 'qp.bundle.js');
         if (!fs.existsSync(bundlePath)) {
-            throw new Error(`qp.bundle.js not found at ${bundlePath}. Run 'npm run build:qp' first.`);
+            throw new Error(`${path.basename(bundlePath)} not found in extension install. Run 'npm run build:qp' first.`);
         }
         return fs.readFileSync(bundlePath, 'utf-8');
     }

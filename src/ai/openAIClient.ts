@@ -1,3 +1,5 @@
+import * as http from 'http';
+import * as https from 'https';
 import * as vscode from 'vscode';
 
 /**
@@ -32,10 +34,40 @@ export interface ConnectionTestResult {
     error?: string;
 }
 
+// VS Code 1.79 uses Node 16 without global fetch. Use its built-in transport
+// and keep the same timeout active until the entire response has arrived.
+function postWithoutFetch(endpoint: string, headers: Record<string, string>, body: string,
+    signal: AbortSignal): Promise<OpenAIChatResponse> {
+    return new Promise((resolve, reject) => {
+        const url = new URL(endpoint);
+        const transport = url.protocol === 'https:' ? https : http;
+        const request = transport.request(url, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
+            signal
+        }, response => {
+            let text = '';
+            response.setEncoding('utf8');
+            response.on('data', chunk => { text += chunk; });
+            response.on('error', reject);
+            response.on('end', () => {
+                const status = response.statusCode ?? 0;
+                if (status < 200 || status >= 300) {
+                    reject(new Error('HTTP ' + status));
+                    return;
+                }
+                try { resolve(JSON.parse(text)); } catch (error) { reject(error); }
+            });
+        });
+        request.on('error', reject);
+        request.end(body);
+    });
+}
+
 /**
  * Lightweight OpenAI-compatible HTTP client
  *
- * Uses native Node.js fetch (18+) — no external dependencies.
+ * Uses native fetch when available and Node HTTP(S) otherwise.
  * Supports Ollama, LM Studio, and any OpenAI-compatible endpoint.
  */
 export class OpenAICompatibleClient {
@@ -82,21 +114,22 @@ export class OpenAICompatibleClient {
         const timeoutId = setTimeout(() => controller.abort(), this.timeout);
 
         try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers,
-                body,
-                signal: controller.signal
-            });
-
-            clearTimeout(timeoutId);
-
-            if (!response.ok) {
-                const errText = await response.text().catch(() => '');
-                throw new Error(`HTTP ${response.status}: ${errText}`);
+            let data: OpenAIChatResponse;
+            if (typeof fetch === 'function') {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers,
+                    body,
+                    signal: controller.signal
+                });
+                if (!response.ok) {
+                    const errText = await response.text().catch(() => '');
+                    throw new Error(`HTTP ${response.status}: ${errText}`);
+                }
+                data = await response.json() as OpenAIChatResponse;
+            } else {
+                data = await postWithoutFetch(url, headers, body, controller.signal);
             }
-
-            const data = await response.json() as OpenAIChatResponse;
 
             if (data.error) {
                 throw new Error(data.error.message);
@@ -110,11 +143,14 @@ export class OpenAICompatibleClient {
             return content;
 
         } catch (err: any) {
-            clearTimeout(timeoutId);
-            if (err.name === 'AbortError') {
+            if (controller.signal.aborted || err.name === 'AbortError') {
                 throw new Error(`Request timed out after ${this.timeout}ms`);
             }
             throw err;
+        } finally {
+            // Keep the timer alive until the body has been read, so a stalled
+            // response body is still aborted instead of hanging indefinitely.
+            clearTimeout(timeoutId);
         }
     }
 

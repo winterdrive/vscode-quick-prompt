@@ -1,6 +1,9 @@
+import { assertUnchanged, withWorkspaceWrite } from './core/workspaceWrite';
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { backupDamagedFile, recoverPromptEntries } from './core/dataRecovery';
 import { I18n } from './i18n';
+import { getFolders, isAgentsWindow, onDidChooseFolder } from './agents/workspaceFolders';
 import { ClipboardManager } from './ClipboardManager';
 import { VersionHistoryService } from './services/VersionHistoryService';
 import { VersionItem } from './treeItems/VersionItem';
@@ -57,6 +60,8 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
 
     private prompts: Prompt[] = [];
     private workspaceConfigs: WorkspaceConfig[] = [];
+    private snapshots = new Map<string, string>();
+    private savedPrompts = new Map<string, string>();
     private loadedWorkspaceKeys: Set<string> = new Set();
     private failedWorkspaceKeys: Set<string> = new Set();
     private watchers: vscode.Disposable[] = [];
@@ -78,22 +83,33 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
         this.setupWorkspaces();
 
         // 監聽工作區資料夾變化
+        const onFoldersChanged = async () => {
+            this.setupWorkspaces();
+            await this.refresh();
+        };
         context.subscriptions.push(
-            vscode.workspace.onDidChangeWorkspaceFolders(async () => {
-                this.setupWorkspaces();
-                await this.refresh();
-            })
+            vscode.workspace.onDidChangeWorkspaceFolders(onFoldersChanged),
+            onDidChooseFolder(onFoldersChanged)
         );
+
+        // 註冊一次性的 watcher 清理器：setupWorkspaces() 會在每次工作區變化時
+        // 重建 watchers，若逐個 push 進 context.subscriptions 會讓已 dispose
+        // 的舊 watcher 參照永久留在陣列中而不斷累積。
+        context.subscriptions.push({ dispose: () => this.disposeWatchers() });
+    }
+
+    private disposeWatchers(): void {
+        this.watchers.forEach(w => w.dispose());
+        this.watchers = [];
     }
 
     private setupWorkspaces() {
         // 清理舊的 watchers
-        this.watchers.forEach(w => w.dispose());
-        this.watchers = [];
+        this.disposeWatchers();
         this.workspaceConfigs = [];
 
-        const workspaceFolders = vscode.workspace.workspaceFolders;
-        if (workspaceFolders && workspaceFolders.length > 0) {
+        const workspaceFolders = getFolders();
+        if (workspaceFolders.length > 0) {
             // 用來防止重名
             const nameCount = new Map<string, number>();
 
@@ -119,15 +135,17 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                 const watcher = vscode.workspace.createFileSystemWatcher(
                     new vscode.RelativePattern(vscodeDir, 'prompts.json')
                 );
+                watcher.onDidCreate(async () => {
+                    if (this._savingCount === 0) { await this.refresh(); }
+                });
                 watcher.onDidChange(async () => {
                     if (this._savingCount === 0) {
                         await this.refresh();
                     }
                 });
                 this.watchers.push(watcher);
-                this.context.subscriptions.push(watcher);
             });
-        } else {
+        } else if (!isAgentsWindow()) {
             // Fallback: Global storage or extension directory
             const promptsFilePath = vscode.Uri.joinPath(this.context.extensionUri, 'prompts.json').fsPath;
             this.workspaceConfigs.push({
@@ -146,7 +164,6 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                 }
             });
             this.watchers.push(watcher);
-            this.context.subscriptions.push(watcher);
         }
 
         this.activeWorkspaceScopeKeys = this.normalizeWorkspaceScope(
@@ -174,10 +191,13 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
 
     private async loadPrompts(): Promise<void> {
         let allPrompts: Prompt[] = [];
+        const snapshots = new Map<string, string>();
+        const savedPrompts = new Map<string, string>();
         const loadedWorkspaceKeys = new Set<string>();
         const failedWorkspaceKeys = new Set<string>();
+        const workspaceConfigs = this.workspaceConfigs;
 
-        for (const config of this.workspaceConfigs) {
+        for (const config of workspaceConfigs) {
             try {
                 const uri = vscode.Uri.file(config.promptsFilePath);
 
@@ -192,14 +212,18 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                     }
                 }
 
-                let prompts = JSON.parse(content.toString());
+                const snapshot = Buffer.from(content).toString();
+                snapshots.set(config.key, snapshot);
+                const prompts = JSON.parse(snapshot);
                 if (!Array.isArray(prompts)) {
                     throw new Error('prompts.json must contain an array');
                 }
+                const { entries, damaged } = recoverPromptEntries(prompts);
+                if (damaged) { backupDamagedFile(config.promptsFilePath); }
                 let needsMigration = false;
                 const today = getTodayISOString();
 
-                const processedPrompts: Prompt[] = prompts.map((p: any) => {
+                const processedPrompts: Prompt[] = entries.map((p: any) => {
                     if ('status' in p) {
                         needsMigration = true;
                     }
@@ -231,7 +255,7 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                 const definedOrders = processedPrompts
                     .map(p => p.order)
                     .filter((o): o is number => o !== undefined);
-                if (definedOrders.length === processedPrompts.length) {
+                if (definedOrders.length && definedOrders.length === processedPrompts.length) {
                     const sorted = [...definedOrders].sort((a, b) => a - b);
                     const isSequential = sorted.every((o, i) => o === i);
                     if (isSequential) {
@@ -242,9 +266,10 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
 
                 if (needsMigration) {
                     console.log(`[PromptProvider] Running schema migration for ${config.name}...`);
-                    await this.savePromptsForConfig(config, processedPrompts);
+                    await this.savePromptsForConfig(config, processedPrompts, snapshots);
                 }
 
+                savedPrompts.set(config.key, JSON.stringify(processedPrompts));
                 allPrompts = allPrompts.concat(processedPrompts);
                 loadedWorkspaceKeys.add(config.key);
             } catch (error) {
@@ -253,6 +278,11 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
             }
         }
 
+        // The folders changed while loading: the refresh for the new folders provides the prompts.
+        if (workspaceConfigs !== this.workspaceConfigs) { return; }
+
+        this.snapshots = snapshots;
+        this.savedPrompts = savedPrompts;
         this.prompts = allPrompts;
         this.loadedWorkspaceKeys = loadedWorkspaceKeys;
         this.failedWorkspaceKeys = failedWorkspaceKeys;
@@ -331,15 +361,10 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
                     continue;
                 }
 
-                // 克隆並將 ID 去前綴
-                const cleanPrompts = workspacePrompts.map(p => this.toStoredPrompt(p));
-
-                const uri = vscode.Uri.file(config.promptsFilePath);
-                const dirUri = vscode.Uri.file(path.dirname(config.promptsFilePath));
-                await vscode.workspace.fs.createDirectory(dirUri);
-                const content = JSON.stringify(cleanPrompts, null, 2);
-                await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
-                this.loadedWorkspaceKeys.add(config.key);
+                const current = JSON.stringify(workspacePrompts);
+                if (current === this.savedPrompts.get(config.key)) { continue; }
+                await this.writeSnapshot(config, workspacePrompts, this.snapshots);
+                this.savedPrompts.set(config.key, current);
             }
             this._onPromptsChanged.fire(); // 通知 FileSystem 同步
         } catch (error) {
@@ -350,16 +375,30 @@ export class PromptProvider implements vscode.TreeDataProvider<PromptTreeItem> {
         }
     }
 
-    private async savePromptsForConfig(config: WorkspaceConfig, configPrompts: Prompt[]): Promise<void> {
+    // Called under the same workspace lock before changing a history file.
+    assertPromptUnchanged(id: string): void {
+        const key = this.getPromptWorkspaceKey(id);
+        const config = key && this.getWorkspaceConfig(key);
+        if (config) { assertUnchanged(config.promptsFilePath, this.snapshots.get(config.key)); }
+    }
+
+    private async writeSnapshot(config: WorkspaceConfig, prompts: Prompt[], snapshots: Map<string, string>) {
+        const file = config.promptsFilePath;
+        const expected = snapshots.get(config.key);
+        const content = JSON.stringify(prompts.map(p => this.toStoredPrompt(p)), null, 2);
+        if (content === expected) { return; }
+        await withWorkspaceWrite(path.dirname(file), async () => {
+            assertUnchanged(file, expected);
+            await vscode.workspace.fs.writeFile(vscode.Uri.file(file), Buffer.from(content, 'utf8'));
+            snapshots.set(config.key, content);
+            this.loadedWorkspaceKeys.add(config.key);
+        });
+    }
+
+    private async savePromptsForConfig(config: WorkspaceConfig, configPrompts: Prompt[], snapshots: Map<string, string>): Promise<void> {
         this._savingCount++;
         try {
-            const cleanPrompts = configPrompts.map(p => this.toStoredPrompt(p));
-            const uri = vscode.Uri.file(config.promptsFilePath);
-            const dirUri = vscode.Uri.file(path.dirname(config.promptsFilePath));
-            await vscode.workspace.fs.createDirectory(dirUri);
-            const content = JSON.stringify(cleanPrompts, null, 2);
-            await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
-            this.loadedWorkspaceKeys.add(config.key);
+            await this.writeSnapshot(config, configPrompts, snapshots);
         } catch (error) {
             console.error(`Failed to save prompts for ${config.name}: ${formatFsErrorForLog(error)}`);
         } finally {

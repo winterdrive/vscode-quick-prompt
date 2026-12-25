@@ -35,7 +35,7 @@ export class TitleGenerationService {
 
         // 2. 檢查是否啟用 AI 與標題生成功能
         const aiEnabled = vscode.workspace.getConfiguration('quickPrompt.ai').get<boolean>('enabled', false);
-        const featureEnabled = vscode.workspace.getConfiguration('quickPrompt.ai.features').get<boolean>('titleGeneration', true);
+        const featureEnabled = vscode.workspace.getConfiguration('quickPrompt.ai.features').get<boolean>('titleGeneration', false);
         const useAI = aiEnabled && featureEnabled && this.aiEngine.isReady();
 
         if (!useAI) {
@@ -73,7 +73,7 @@ export class TitleGenerationService {
             const aiTitle = await this.aiEngine.summarize(content, 50);
             const generationTime = Date.now() - startTime;
 
-            console.log(`[TitleGen] AI 生成完成: "${aiTitle}" (耗時 ${generationTime}ms)`);
+            console.log(`[TitleGen] AI 生成完成 (耗時 ${generationTime}ms)`);
 
             // 品質檢查: 如果 AI 標題與 Fallback 相同或更差，則不回調
             if (aiTitle === fallbackTitle || aiTitle.length < 3) {
@@ -87,7 +87,9 @@ export class TitleGenerationService {
             }
 
         } catch (error) {
-            console.error('[TitleGen] AI 生成失敗:', error);
+            // 僅記錄錯誤類型，避免將 AI 端點 URL、API 回應內容或提示片段寫入日誌
+            const errorName = error instanceof Error ? error.name : 'unknown error';
+            console.error(`[TitleGen] AI 生成失敗: ${errorName}`);
             // 靜默失敗，使用者已有 Fallback 標題
         }
     }

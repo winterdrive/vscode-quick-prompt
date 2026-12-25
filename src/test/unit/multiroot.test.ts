@@ -223,4 +223,19 @@ describe('Multi-root Workspace Integration', () => {
         expect(pm1.getPrompt('001')?.content).toBe('Content A');
         expect(pm2.getPrompt('001')?.content).toBe('Updated B via stable workspace id');
     });
+
+    it('redacts file paths inside prompt and version tool catches', async () => {
+        const error = Object.assign(new Error('EACCES: private/workspace/prompts.json'), { code: 'EACCES' });
+        jest.spyOn(pm1, 'createPrompt').mockImplementation(() => { throw error; });
+        jest.spyOn(vm1, 'deleteVersion').mockImplementation(() => { throw error; });
+        const replies = [
+            await promptTools.createPrompt({ title: 'A', content: 'B', workspace: 'ProjectA' }),
+            await versionTools.deleteVersion({ promptId: 'ProjectA:001', versionId: 'v1' }),
+        ];
+        for (const reply of replies) {
+            expect(reply.success).toBe(false);
+            expect(JSON.stringify(reply)).toContain('EACCES');
+            expect(JSON.stringify(reply)).not.toContain('private/workspace');
+        }
+    });
 });

@@ -15,13 +15,19 @@ If you add, rename, or remove a test file, update this doc in the same PR.
 
 | Suite | Command | What it covers |
 |---|---|---|
+| Agents Window MCP smoke | `npm run build:mcp` then `node src/test/agentsWindow.mjs` | Two stdio writers, privacy gates, version restore, worktree pinning and changing or empty MCP Roots. Optionally pass the deployed MCP index.js path as the last argument. |
 | Root unit tests | `npm test` | Pure Node/Jest tests for the extension host code, mocking `vscode` via `src/test/__mocks__/vscode.ts` |
 | mcp-server unit tests | `cd mcp-server && npm test` | Isolated Jest config (`mcp-server/jest.config.cjs`) for the MCP server package, which has different module/tsconfig settings than the root and can't share the root's ts-jest config |
 | UI / E2E tests | `npm run test:ui` | Real VS Code + Selenium (`vscode-extension-tester`) driving the packaged extension end to end |
+| Agents Window UI tests | `npm run test:agents` | The panel in the real Agents Window of the installed VS Code (`VSCODE_PATH` selects another one), with real mouse and keyboard input, a temporary profile, home folder and workspace. Parts: `window`, `prompts`, `versions`, `clipboard` and `parity`, which compares every context menu with the sidebar. A full run also fails if a panel command was never used. Run some parts with `npm run test:agents -- prompts versions` |
 
 **UI tests require a real, visible VS Code window and take several minutes.**
-They should be run by a human on their own machine, not by an AI agent in a
-sandboxed environment — see "Known limitations" below for why.
+They need a desktop session, take the keyboard focus and replace the clipboard,
+so leave the machine alone while they run, and run one project at a time.
+`src/test/ui/run-ui-tests.cjs` gives them a temporary home folder, so your own
+`~/.quickprompt` clipboard history is neither read nor changed. To run one file or
+use another VS Code cache, compile with `npx tsc -p tsconfig.test.ui.json`, then:
+`node src/test/ui/run-ui-tests.cjs out/test/ui/promptActions.ui.test.js -s D:/ui-test-cache`.
 
 The mcp-server suite is *not* part of the root `npm test` run (its `src/test/`
 files match the root Jest config's `testMatch` glob and happen to also pass
@@ -32,7 +38,16 @@ and script specifically so it isn't required to keep working that way).
 
 | File | Covers |
 |---|---|
+| `openAIClient.test.ts` | Response timeouts and loopback tests for UTF-8 and stalled bodies on hosts without fetch |
+| `skillGeneratorPathLeak.test.ts` | Missing CLI bundle errors omit the installation path |
+| `titleGenerationService.test.ts` | Background AI failures log the error type only |
+| `panelMenu.test.ts` | The Agents Window panel shows the menus, buttons and labels declared in `package.json` for every kind of item, and evaluates their `when` conditions |
+| `treePanel.test.ts` | The panel: opening and staying closed, expanding, selecting, running menu commands on the right item, updating changed rows only, tooltips |
+| `promptFileSystem.test.ts` | Saving an edited prompt reports a failure and keeps the text, including after the workspace folder changed |
 | `promptManager.test.ts` | `PromptManager` CRUD: load/save prompts.json, corrupted/non-array JSON recovery, create/update/delete/pin/reorder/increment-use, optimistic locking (`OptimisticLockError`), cache invalidation |
+| `dataRecovery.test.ts` | Damaged `prompts.json` and history files, through the MCP tools and the editor: usable entries are kept, the original is backed up once, a lost `currentVersionId` is repaired, and nothing is overwritten when the backup fails |
+| `dateUtils.test.ts` | Missing or invalid dates show a placeholder instead of `NaN` |
+| `promptUtils.test.ts` | Automatic titles split on ASCII and full-width sentence punctuation |
 | `versionManager.test.ts` | `VersionManager`: version history CRUD, corrupted/wrong-shape JSON recovery, dedup on unchanged content, milestones, `MAX_VERSIONS` pruning (protects milestones), cache clearing, path-traversal rejection |
 | `versionHistoryService.test.ts` | `VersionHistoryService`: load/reset on corrupted or wrong-shape history, fs-error logging doesn't leak the raw error/path but still rethrows |
 | `versionCommands.test.ts` | **PR #71** — `handleShowVersionDiff` disposes its previous `TextDocumentContentProvider` registration before creating the next one, and viewing two diffs back to back never throws |
@@ -49,14 +64,22 @@ and script specifically so it isn't required to keep working that way).
 | `i18n.test.ts` | `I18n`: doesn't throw on a missing/failing locale file, falls back to English, and **PR #70** doesn't log the raw error object, only the locale code |
 | `pathUtils.test.ts` | `PathUtils`: workspace-containment validation (including path-traversal and sibling-prefix attacks), path resolution/relativization, directory creation, JSON read/write, mtime lookup |
 | `patternRegistry.test.ts` | `PatternRegistry.mask()`: repeated-match masking when label length differs from match length, 3+ occurrences of the same pattern |
-| `aiEngine.test.ts` | **PR #77** — `AIEngine.handleWorkerMessage` rejects the specific pending request immediately on a worker error (by `requestId`), doesn't affect other concurrently pending requests, and falls back to the pre-fix global-status behavior when a message has no `requestId` |
+| `aiEngine.test.ts` | Offline defaults, legacy settings, explicit API selection, experimental worker gating and **PR #77** — `AIEngine.handleWorkerMessage` rejects the specific pending request immediately on a worker error (by `requestId`), doesn't affect other concurrently pending requests, and falls back to the pre-fix global-status behavior when a message has no `requestId` |
 
 ## mcp-server unit tests (`mcp-server/src/test/`)
 
 | File | Covers |
 |---|---|
+| `sanitizeErrorForClient.test.ts` | File system errors return codes without paths |
+| `toolSchema.test.ts` | Zod 4 optional fields, booleans, numbers and enums in tool schemas |
 | `stateStore.test.ts` | **PR #73** — `loadState()`/`saveState()` (the `~/.quickprompt-mcp-state.json` persisted state) guard against `null`/array/number/invalid-JSON shapes, falling back to `{}` instead of crashing the whole MCP server process |
 | `clipboardTools.test.ts` | **PR #75** — the clipboard MCP tool doesn't leak the clipboard-history file's absolute path in an fs-error response |
+
+### Experimental local inference
+
+The standard build needs only the root dependencies. It excludes the Transformers.js worker even if an old copy exists in dist. Verify the standard package with `node src/test/checkStandardVsix.mjs path/to/extension.vsix`.
+
+For the optional Windows x64 experiment, run `npm ci --prefix experiments/local-ai`, `npm run vscode:prepublish` and `node src/test/packageWindowsAI.mjs` after root setup. Install `.vscode-test/quick-prompt-windows-test.vsix` in an isolated profile outside the checkout. Select `local-qwen` and a local model, then enable AI and title generation. Enabling the local provider can download model weights. The experiment is independent of the standard release.
 
 ## UI / E2E tests (`src/test/ui/`)
 
@@ -70,6 +93,7 @@ workspaces).
 | File | Covers |
 |---|---|
 | `quickPrompt.ui.test.ts` | The core interactive flows: sidebar renders, command palette exposes the primary commands, search + copy + use-count increment, opening a prompt from the tree and editing it, Add Prompt (Auto Title / Custom Title), Quick Add from selection, Show MCP Config, Refresh Clipboard History |
+| `promptActions.ui.test.ts` | Regression checks of everyday actions by their result on disk, in the tree and on the clipboard: copy, rename, delete (and cancel), pin, move, milestone and Apply Version, mask and unmask, pinning a clipboard item, prompts written by an agent |
 | `multiRootQuickPrompt.ui.test.ts` | Multi-root workspace behavior through the real UI: flat prompt list for the default scope, scoped search, Quick Add targeting the active editor's workspace root |
 | `securityFixes.ui.test.ts` | **PR #79** (security) — opens a real multi-root workspace with a maliciously-named folder, runs "Show MCP Config", and inspects the actual webview DOM to confirm the payload renders as inert text and never executes. (**PR #68's hover E2E test was removed** — see "Known limitations" below; that fix's coverage lives entirely in the unit tests) |
 | `versionDiff.ui.test.ts` | **PR #71** — clicks through 3 version-history rows back-to-back via real tree interaction, confirms each diff renders correctly with no "failed to show version diff" notification |

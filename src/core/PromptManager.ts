@@ -11,6 +11,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { Prompt, PROMPT_CONSTANTS } from './types.js';
 import { PathUtils } from './PathUtils.js';
+import { backupDamagedFile, recoverPromptEntries } from './dataRecovery.js';
 
 export class OptimisticLockError extends Error {
     constructor(message: string = 'File was modified by another process') {
@@ -29,7 +30,7 @@ export class PromptManager {
     private cachedPrompts: Prompt[] | null = null;
     private cachedVersion: number = 0;
 
-    constructor(private workspaceRoot: string) {
+    constructor(workspaceRoot: string) {
         this.promptsFilePath = path.join(workspaceRoot, '.vscode', 'prompts.json');
     }
 
@@ -42,46 +43,45 @@ export class PromptManager {
         if (!fs.existsSync(this.promptsFilePath)) {
             return { prompts: [], version: 0 };
         }
+        let parsed: unknown;
         try {
-            const content = fs.readFileSync(this.promptsFilePath, 'utf-8');
-            const parsed: unknown = JSON.parse(content);
-            if (!Array.isArray(parsed)) {
-                this.createBackup();
-                return { prompts: [], version: 0 };
-            }
-            const prompts: Prompt[] = parsed;
-            const version = PathUtils.getMtime(this.promptsFilePath);
-
-            // Normalize/migrate each prompt
-            const today = new Date().toISOString().split('T')[0];
-            const normalized = prompts.map((p: any) => ({
-                id: p.id,
-                title: p.title,
-                content: p.content,
-                use_count: p.use_count ?? 0,
-                last_used: p.last_used || today,
-                created_at: p.created_at || p.last_used || today,
-                pinned: p.pinned ?? false,
-                titleSource: p.titleSource,
-                order: p.order,
-                meta: p.meta,
-            } as Prompt));
-
-            this.cachedPrompts = structuredClone(normalized);
-            this.cachedVersion = version;
-            return { prompts: normalized, version };
-        } catch (error) {
-            // Corrupted file — create backup and return empty
-            this.createBackup();
+            parsed = JSON.parse(fs.readFileSync(this.promptsFilePath, 'utf-8'));
+        } catch { /* handled below as unusable */ }
+        if (!Array.isArray(parsed)) {
+            backupDamagedFile(this.promptsFilePath);
             return { prompts: [], version: 0 };
         }
+        const { entries, damaged } = recoverPromptEntries(parsed);
+        if (damaged) { backupDamagedFile(this.promptsFilePath); }
+        const version = PathUtils.getMtime(this.promptsFilePath);
+
+        // Normalize/migrate each prompt
+        const today = new Date().toISOString().split('T')[0];
+        const normalized = entries.map((p: any) => ({
+            id: p.id,
+            title: p.title,
+            content: p.content,
+            use_count: p.use_count ?? 0,
+            last_used: p.last_used || today,
+            created_at: p.created_at || p.last_used || today,
+            pinned: p.pinned ?? false,
+            titleSource: p.titleSource,
+            order: p.order,
+            meta: p.meta,
+            privacyMeta: p.privacyMeta,
+            ignorePrivacyWarning: p.ignorePrivacyWarning,
+        } as Prompt));
+
+        this.cachedPrompts = structuredClone(normalized);
+        this.cachedVersion = version;
+        return { prompts: normalized, version };
     }
 
     /**
      * Get prompts (from cache or disk).
      */
     getPrompts(): Prompt[] {
-        if (this.cachedPrompts) {
+        if (this.cachedPrompts && this.cachedVersion === PathUtils.getMtime(this.promptsFilePath)) {
             return structuredClone(this.cachedPrompts);
         }
         return this.loadPrompts().prompts;
@@ -114,7 +114,8 @@ export class PromptManager {
     savePrompts(prompts: Prompt[], expectedVersion: number): number {
         // Check for concurrent modification
         const currentVersion = PathUtils.getMtime(this.promptsFilePath);
-        if (expectedVersion !== 0 && currentVersion !== 0 && currentVersion !== expectedVersion) {
+        if ((expectedVersion !== 0 && currentVersion !== expectedVersion) ||
+            (expectedVersion === 0 && currentVersion !== 0 && this.cachedVersion !== currentVersion)) {
             throw new OptimisticLockError();
         }
 
@@ -133,6 +134,9 @@ export class PromptManager {
         titleSource?: 'user' | 'ai';
     }): Prompt {
         const { prompts, version } = this.loadPrompts();
+        if (!version && fs.existsSync(this.promptsFilePath)) {
+            throw new Error('Cannot create a prompt in an unreadable prompt library.');
+        }
         const today = new Date().toISOString().split('T')[0];
         const newId = this.generatePromptId(prompts);
 
@@ -270,15 +274,5 @@ export class PromptManager {
     private generatePromptId(existingPrompts: Prompt[]): string {
         const maxId = Math.max(0, ...existingPrompts.map(p => parseInt(p.id) || 0));
         return (maxId + 1).toString().padStart(PROMPT_CONSTANTS.ID_PADDING_LENGTH, '0');
-    }
-
-    private createBackup(): void {
-        try {
-            if (fs.existsSync(this.promptsFilePath)) {
-                const backupPath = `${this.promptsFilePath}.backup.${Date.now()}`;
-                fs.copyFileSync(this.promptsFilePath, backupPath);
-                console.error(`[PromptManager] Created backup: ${path.basename(backupPath)}`);
-            }
-        } catch { /* ignore backup errors */ }
     }
 }

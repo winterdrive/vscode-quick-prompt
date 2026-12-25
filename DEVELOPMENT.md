@@ -8,8 +8,9 @@ This document provides a complete guide for setting up the development environme
 
 ### System Requirements
 
-* **Node.js** v18 or above (v20 recommended; required for `structuredClone` and modern ESM)
+* **Node.js** v24 LTS for development (the pinned npm version also supports Node >=22.22.2)
 * **VS Code** v1.75.0 or above
+* **npm** 12.2.2 for dependency installation (pinned in `packageManager` and CI)
 * **TypeScript** (included in devDependencies)
 
 ### Setup Steps
@@ -22,7 +23,7 @@ git clone https://github.com/winterdrive/vscode-quick-prompt.git
 cd vscode-quick-prompt
 
 # Install dependencies
-npm install
+npx --yes npm@12.2.2 ci
 ```
 
 #### 2. Compile TypeScript & Bundles
@@ -99,8 +100,7 @@ QuickPrompt/
 │   └── zh-cn.json
 ├── src/
 │   ├── ai/
-│   │   ├── aiEngine.ts       # Local AI inference (Transformers.js)
-│   │   ├── aiWorker.ts       # Async AI task worker
+│   │   ├── aiEngine.ts       # Optional OpenAI-compatible titles
 │   │   └── openAIClient.ts   # OpenAI-compatible client wrapper
 │   ├── core/                 # Pure Node.js — no vscode dependency
 │   │   ├── types.ts          # Shared types (Prompt, PromptVersion, MaskType, …)
@@ -168,7 +168,7 @@ QuickPrompt/
 | `qp-entry.ts` | CLI entry for direct DB access (fallback mechanism) | `QuickPromptCLI` |
 | `promptProvider.ts` | Implements `TreeDataProvider`, manages prompt data | `PromptProvider`, `PromptItem` |
 | `promptFileSystem.ts` | Virtual file system for editing prompts in native VSCode editor | `PromptFileSystemProvider` |
-| `ai/aiEngine.ts` | Local AI inference using `@huggingface/transformers` v3 (SmolLM2 / Qwen3) | `AIEngine` |
+| `ai/aiEngine.ts` | Optional OpenAI-compatible titles, with a separate [local inference experiment](docs/TESTING.md#experimental-local-inference) | `AIEngine` |
 | `commands.ts` | Command handlers for prompt and clipboard operations | Various handler functions |
 | `privacy/maskingEngine.ts` | Orchestrates pattern-based masking via PatternRegistry | `MaskingEngine` |
 | `privacy/masking/patternEngine.ts` | Regex-based detection for emails, API keys, IPs, phone numbers, etc. (18 patterns) | `PatternEngine` |
@@ -291,7 +291,7 @@ Quick Prompt supports multiple languages out of the box.
 
 ```bash
 # Make sure the correct @types/vscode version is installed
-npm install --save-dev @types/vscode@^1.75.0
+npx --yes npm@12.2.2 ci --save-dev @types/vscode@^1.75.0
 ```
 
 ### Q: Extension does not appear in Extension Development Host
@@ -315,7 +315,7 @@ The mock uses `jest.fn()` which requires jest types. The base tsconfig must excl
 
 ### Q: `test:ui` fails with "cannot find module 'chai'"
 
-Run `npm install --save-dev @types/chai` to add the chai type declarations needed by the UI test compiler.
+Run `npx --yes npm@12.2.2 ci --save-dev @types/chai` to add the chai type declarations needed by the UI test compiler.
 
 ### Q: Coverage report shows < threshold — CI fails
 
@@ -404,7 +404,7 @@ You never need to pass `--pre-release` manually.
 
 ```bash
 # Install vsce (Visual Studio Code Extension manager)
-npm install -g vsce
+npx --yes npm@12.2.2 ci -g vsce
 
 # Package as .vsix file
 vsce package

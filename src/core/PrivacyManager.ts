@@ -59,7 +59,7 @@ export class PrivacyManager {
     private tokenStore: Map<string, MaskToken> = new Map(); // maskedValue → token
     private tokenCounter: Map<string, number> = new Map();  // type → count
 
-    constructor(private workspaceRoot: string) {
+    constructor(workspaceRoot: string) {
         this.dictionaryPath = path.join(workspaceRoot, '.vscode', 'privacy-dictionary.json');
     }
 
@@ -232,8 +232,8 @@ export class PrivacyManager {
 
         // Validate regex if applicable
         if (entry.isRegex) {
-            try { new RegExp(entry.pattern); } catch (e) {
-                throw new Error(`Invalid regex pattern: ${entry.pattern}`);
+            try { new RegExp(entry.pattern); } catch {
+                throw new Error('Invalid regex pattern');
             }
         }
 
@@ -252,9 +252,13 @@ export class PrivacyManager {
             throw new Error(`Dictionary entry not found: ${entryId}`);
         }
 
-        if (updates.isRegex && updates.pattern) {
-            try { new RegExp(updates.pattern); } catch (e) {
-                throw new Error(`Invalid regex pattern: ${updates.pattern}`);
+        // Validate against the merged entry so a pattern-only edit on an existing
+        // regex entry (or toggling isRegex on an existing pattern) is still checked.
+        const nextIsRegex = updates.isRegex ?? data.entries[idx].isRegex;
+        const nextPattern = updates.pattern ?? data.entries[idx].pattern;
+        if (nextIsRegex) {
+            try { new RegExp(nextPattern); } catch {
+                throw new Error('Invalid regex pattern');
             }
         }
 

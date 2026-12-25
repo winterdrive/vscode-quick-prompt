@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { getFolders } from '../agents/workspaceFolders';
 
 interface ToolConfig {
     key: string;
@@ -145,7 +146,7 @@ export class McpConfigPanel {
     }
 
     private _resolveWorkspaceContext(): { workspaces: WorkspaceOption[]; selectedWorkspaceId?: string } {
-        const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
+        const workspaceFolders = getFolders();
         const activeEditorUri = vscode.window.activeTextEditor?.document.uri;
         const activeWorkspaceFolder = activeEditorUri
             ? vscode.workspace.getWorkspaceFolder(activeEditorUri)

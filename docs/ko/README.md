@@ -28,6 +28,14 @@
 
 ---
 
+## VS Code Agents Window
+
+Agents Window에서는 사이드바와 같은 프롬프트, 버전 기록, 클립보드 기록, 버튼, 우클릭 메뉴를 갖춘 패널이 열립니다. 확장은 [기본 프로필](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)에 설치하세요.
+
+세션에 로컬 폴더가 있으면 패널이 자동으로 열리고 해당 폴더 또는 worktree의 프롬프트를 표시합니다. 폴더가 없으면 패널에서 선택할 수 있습니다. 패널을 닫았다면 명령 팔레트에서 **Open Quick Prompt Panel**을 실행하세요. 복사한 프롬프트는 직접 채팅에 붙여 넣어 전송합니다.
+
+[에이전트 설정 예시](../../README.md#agent-tools)처럼 `--workspace-root`와 `--pin-workspace`를 함께 지정하면 MCP의 전역 클립보드 접근이 차단됩니다. 고정하지 않은 상태에서 이전 작업 폴더 캐시를 사용하려면 `--remember-workspace`를 지정하세요.
+
 ## 🔌 v0.3.0 메이저 업데이트: AI 에이전트 통합 (MCP)
 
 **완전한 Model Context Protocol (MCP) 지원이 출시되었습니다.** 수동 복사 붙여넣기를 완벽히 제거 — Cursor, Copilot, Claude 등의 AI 어시스턴트가 네이티브 도구를 통해 프롬프트를 직접 관리할 수 있습니다.
@@ -69,7 +77,7 @@ QuickPrompt Skill에는 안정적인 운영을 보장하는 내장 안전 로직
 
 ### 📚 프롬프트 관리
 
-- **🤖 AI 스마트 타이틀**: 로컬 AI(SmolLM2 / Qwen3, 선택 가능)를 사용한 자동 시맨틱 타이틀 생성.
+- **자동 제목**은 프롬프트의 첫 문장을 사용합니다. 원하는 경우 OpenAI 호환 API로 제목을 다듬을 수 있습니다.
 - **🎯 초고속 검색**: `Alt+P`로 프롬프트 검색, Enter로 직접 복사.
 - **🚀 빠른 추가**: 선택한 텍스트 우클릭 → "Quick Add Prompt" (또는 `Alt+Shift+S`).
 - **✏️ 네이티브 편집**: 일반 파일처럼 프롬프트 편집, VSCode 기능 완전 지원.
@@ -215,8 +223,9 @@ AI 모델로 보내기 전에 민감한 데이터를 마스크하세요.
 
 ### AI 기능
 
-- `quickPrompt.ai.enabled`: AI 기능 활성화/비활성화(기본값: `true`)
-- `quickPrompt.ai.autoGenerateTitle`: 자동 타이틀 생성(기본값: `true`)
+기본적으로 첫 문장에서 로컬로 제목을 만듭니다. 제목 생성을 위해 프롬프트를 API로 보내려면 `quickPrompt.ai.openaiCompatible.endpoint`와 `quickPrompt.ai.openaiCompatible.model`을 설정하고 `quickPrompt.ai.provider`에서 `openai-compatible`을 선택한 다음 `quickPrompt.ai.enabled`와 `quickPrompt.ai.features.titleGeneration`을 모두 켜세요. 두 설정의 기본값은 `false`이며 공급자 기본값은 `none`입니다.
+
+일반 버전에는 Transformers.js가 포함되지 않습니다. `local-qwen`은 별도의 진단 빌드에서만 제공하는 실험 기능입니다. 기존 로컬 설정을 유지하면 첫 문장을 사용하며 자동으로 API에 연결하지 않습니다.
 
 ### 클립보드 히스토리
 

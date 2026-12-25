@@ -1,8 +1,10 @@
+import { PatternEngine } from '../../../src/privacy/masking/patternEngine.js';
+import { createVersionedPrompt } from '../../../src/core/versionedPrompt.js';
 import { OptimisticLockError } from '../../../src/core/PromptManager.js';
 import type { Prompt } from '../../../src/core/types.js';
 import type { ToolResponse, PromptSummary } from '../types.js';
 import { ErrorType } from '../types.js';
-import { createSuccess, createError } from '../utils/ResponseFactory.js';
+import { createSuccess, createError, sanitizeErrorForClient } from '../utils/ResponseFactory.js';
 import type { WorkspaceBinding, WorkspaceRefArgs } from '../workspaceTypes.js';
 
 type WorkspacePromptSummary = PromptSummary & {
@@ -22,7 +24,8 @@ type PromptIdArgs = { id: string } & WorkspaceRefArgs;
 export class PromptTools {
   constructor(
     private getWorkspace: (workspaceRef?: string) => WorkspaceBinding | undefined,
-    private getAllWorkspaces: () => WorkspaceBinding[]
+    private getAllWorkspaces: () => WorkspaceBinding[],
+    private readonly pinned = false
   ) {}
 
   /**
@@ -41,10 +44,11 @@ export class PromptTools {
   }
 
   private toSummary(p: Prompt, ws: WorkspaceBinding): WorkspacePromptSummary {
+    const hidden = this.pinned && (PatternEngine.detect(p.title) || PatternEngine.detect(p.content));
     return {
       id: this.wrapId(ws, p.id),
-      title: p.title,
-      contentPreview: p.content.length > 100 ? p.content.slice(0, 100) + '...' : p.content,
+      title: hidden ? '[sensitive]' : p.title,
+      contentPreview: hidden ? '[sensitive]' : p.content.length > 100 ? p.content.slice(0, 100) + '...' : p.content,
       use_count: p.use_count,
       pinned: p.pinned ?? false,
       created_at: p.created_at,
@@ -104,7 +108,7 @@ export class PromptTools {
         pinnedCount: totalPinned,
       });
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to list prompts: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to list prompts: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -126,7 +130,7 @@ export class PromptTools {
       }
       return createSuccess(this.wrapPrompt(prompt, ws));
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to get prompt: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to get prompt: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -140,26 +144,12 @@ export class PromptTools {
         );
       }
 
-      const prompt = this.withRetry(() =>
-        ws.promptManager.createPrompt(args.title, args.content, {
-          pinned: args.pinned,
-          titleSource: 'user',
-        }),
-      );
-
-      // Create initial version
-      try {
-        ws.versionManager.createVersion(prompt.id, {
-          content: prompt.content,
-          changeType: 'create',
-        });
-      } catch {
-        // Non-critical — prompt is still created
-      }
+      const prompt = createVersionedPrompt(ws.promptManager, ws.versionManager,
+        args.title, args.content, args.pinned);
 
       return createSuccess(this.wrapPrompt(prompt, ws), `Prompt "${prompt.title}" created successfully in workspace "${ws.name}".`);
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to create prompt: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to create prompt: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -192,24 +182,27 @@ export class PromptTools {
         }),
       );
 
-      // Create version if content changed
-      if (args.content && args.content !== current.content) {
-        try {
-          ws.versionManager.createVersion(parsed.actualId, {
-            content: args.content,
-            changeType: 'edit',
-          });
-        } catch {
-          // Non-critical
+      if (args.content !== undefined && args.content !== current.content) {
+        const history = ws.versionManager.loadHistory(parsed.actualId);
+        if (!history.versions.length) {
+          ws.versionManager.createVersion(parsed.actualId, { content: current.content, changeType: 'create' });
         }
+        const version = ws.versionManager.createVersion(parsed.actualId, {
+          content: args.content, changeType: 'edit',
+        });
+        updated.meta = {
+          totalVersions: ws.versionManager.listVersions(parsed.actualId).versions.length,
+          latestVersionId: version.versionId,
+        };
+        ws.promptManager.updateMeta(parsed.actualId, updated.meta);
       }
 
       return createSuccess(this.wrapPrompt(updated, ws), `Prompt "${updated.title}" updated successfully.`);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
-        return createError(ErrorType.NOT_FOUND, error.message);
+        return createError(ErrorType.NOT_FOUND, sanitizeErrorForClient(error));
       }
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to edit prompt: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to edit prompt: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -242,7 +235,7 @@ export class PromptTools {
 
       return createSuccess({ deletedId: args.id }, `Prompt "${title}" deleted successfully.`);
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to delete prompt: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to delete prompt: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -265,9 +258,9 @@ export class PromptTools {
       );
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
-        return createError(ErrorType.NOT_FOUND, error.message);
+        return createError(ErrorType.NOT_FOUND, sanitizeErrorForClient(error));
       }
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to toggle pin: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to toggle pin: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -290,9 +283,9 @@ export class PromptTools {
       );
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
-        return createError(ErrorType.NOT_FOUND, error.message);
+        return createError(ErrorType.NOT_FOUND, sanitizeErrorForClient(error));
       }
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to move prompt: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to move prompt: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -313,7 +306,7 @@ export class PromptTools {
         query: args.query,
       });
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to search prompts: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to search prompts: ${sanitizeErrorForClient(error)}`);
     }
   }
 
@@ -350,7 +343,7 @@ export class PromptTools {
         workspaceUri: ws.uri,
       }, `Content copied. Use count: ${prompt.use_count + 1}.`);
     } catch (error) {
-      return createError(ErrorType.INTERNAL_ERROR, `Failed to copy prompt content: ${error instanceof Error ? error.message : String(error)}`);
+      return createError(ErrorType.INTERNAL_ERROR, `Failed to copy prompt content: ${sanitizeErrorForClient(error)}`);
     }
   }
 }

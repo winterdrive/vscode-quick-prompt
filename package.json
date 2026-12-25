@@ -2,7 +2,7 @@
     "name": "quick-prompt",
     "displayName": "Quick Prompt - Capture Ideas & Queue Tasks While AI Works",
     "description": "%extension.description%",
-    "version": "0.9.0",
+    "version": "0.11.0",
     "publisher": "winterdrive",
     "icon": "docs/assets/quickprompt_icon_128.png",
     "license": "MIT",
@@ -42,6 +42,11 @@
     ],
     "engines": {
         "vscode": "^1.79.0"
+    },
+    "capabilities": {
+        "agentsWindow": {
+            "supported": true
+        }
     },
     "main": "./dist/extension.js",
     "activationEvents": [
@@ -90,32 +95,16 @@
                 "quickPrompt.ai.provider": {
                     "type": "string",
                     "enum": [
-                        "local-qwen",
+                        "none",
                         "openai-compatible"
                     ],
-                    "default": "local-qwen",
+                    "default": "none",
                     "enumDescriptions": [
-                        "%config.ai.provider.localQwen%",
+                        "%config.ai.provider.none%",
                         "%config.ai.provider.openaiCompatible%"
                     ],
                     "description": "%config.ai.provider.description%",
                     "when": "config.quickPrompt.ai.enabled"
-                },
-                "quickPrompt.ai.localModel": {
-                    "type": "string",
-                    "enum": [
-                        "smollm2-135m",
-                        "smollm2-360m",
-                        "qwen3-0.6b"
-                    ],
-                    "default": "qwen3-0.6b",
-                    "enumDescriptions": [
-                        "%config.ai.localModel.smollm2135m%",
-                        "%config.ai.localModel.smollm2360m%",
-                        "%config.ai.localModel.qwen3%"
-                    ],
-                    "description": "%config.ai.localModel.description%",
-                    "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
                 },
                 "quickPrompt.ai.openaiCompatible.endpoint": {
                     "type": "string",
@@ -142,12 +131,6 @@
                     "maximum": 60000,
                     "description": "%config.ai.openaiCompatible.timeout.description%",
                     "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == openai-compatible"
-                },
-                "quickPrompt.ai.enableThinking": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "%config.ai.enableThinking.description%",
-                    "when": "config.quickPrompt.ai.enabled && config.quickPrompt.ai.provider == local-qwen"
                 },
                 "quickPrompt.ai.features.titleGeneration": {
                     "type": "boolean",
@@ -248,6 +231,11 @@
         },
         "commands": [
             {
+                "command": "quickPrompt.openPanel",
+                "title": "%command.openPanel.title%",
+                "icon": "$(list-unordered)"
+            },
+            {
                 "command": "quickPrompt.search",
                 "title": "%command.search.title%",
                 "icon": "$(search)"
@@ -343,12 +331,6 @@
                 "icon": "$(arrow-down)"
             },
             {
-                "command": "quickPrompt.clearModelCache",
-                "title": "%command.clearModelCache.title%",
-                "category": "Quick Prompt",
-                "icon": "$(trash)"
-            },
-            {
                 "command": "quickPrompt.testAIConnection",
                 "title": "%command.testAIConnection.title%",
                 "category": "Quick Prompt",
@@ -435,6 +417,92 @@
             }
         ],
         "menus": {
+            "commandPalette": [
+                {
+                    "command": "quickPrompt.openPanel",
+                    "when": "isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.insert",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.deletePrompt",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.togglePin",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.editPrompt",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.renamePrompt",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.pinClipboardItem",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.viewClipboardItem",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.removeClipboardItem",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.moveUp",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.moveDown",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.showVersionDiff",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.applyVersion",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.tagMilestone",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.renameMilestone",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.removeMilestone",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.deleteVersion",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.maskPrompt",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.unmaskPrompt",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.ignorePromptWarning",
+                    "when": "!isSessionsWindow"
+                },
+                {
+                    "command": "quickPrompt.restorePromptWarning",
+                    "when": "!isSessionsWindow"
+                }
+            ],
             "view/title": [
                 {
                     "command": "quickPrompt.search",
@@ -620,7 +688,8 @@
         "test:coverage": "jest --runInBand --coverage",
         "test:watch": "jest --watch",
         "test:ui:setup": "extest setup-tests",
-        "test:ui": "node -e \"require('fs').rmSync('out/test/ui',{recursive:true,force:true})\" && tsc -p tsconfig.test.ui.json && extest setup-and-run \"out/test/ui/**/*.test.js\" -e \".vscode-test/extensions\" -c 1.96.0"
+        "test:ui": "node -e \"require('fs').rmSync('out/test/ui',{recursive:true,force:true})\" && tsc -p tsconfig.test.ui.json && node src/test/ui/run-ui-tests.cjs",
+        "test:agents": "npm run build:mcp && tsc -p ./ && node src/test/agents/run.mjs"
     },
     "devDependencies": {
         "@types/chai": "^5.2.3",
@@ -638,11 +707,14 @@
         "vscode-extension-tester": "^8.23.0"
     },
     "dependencies": {
-        "@huggingface/transformers": "^3.0.0",
-        "@modelcontextprotocol/sdk": "^1.30.0",
-        "zod": "^3.23.8"
+        "@modelcontextprotocol/sdk": "^1.32.0",
+        "zod": "^4.6.7"
     },
     "overrides": {
-        "serialize-javascript": "^7.0.5"
-    }
+        "serialize-javascript": "^7.0.5",
+        "glob@>=9 <14.0.2": "^14.0.2",
+        "minimatch@>=7 <11.0.10": "^11.0.10",
+        "js-yaml@<4": "^3.15.2"
+    },
+    "packageManager": "npm@12.2.2"
 }

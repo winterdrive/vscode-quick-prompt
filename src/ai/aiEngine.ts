@@ -1,3 +1,5 @@
+import { generateAutoTitle } from '../utils/promptUtils';
+import { formatErrorForDisplay } from '../utils/errorCode';
 import * as vscode from 'vscode';
 import { Worker } from 'worker_threads';
 import * as path from 'path';
@@ -13,6 +15,12 @@ type AIEngineStatus = 'uninitialized' | 'initializing' | 'ready' | 'error' | 'di
  */
 export type AIProvider = 'none' | 'local-qwen' | 'openai-compatible';
 
+// Only the diagnostic build contributes this setting. User settings alone must
+// never enable a missing worker or redirect a legacy local prompt to an API.
+export function hasLocalAI(context: vscode.ExtensionContext): boolean {
+    return !!context.extension?.packageJSON?.contributes?.configuration?.properties?.['quickPrompt.ai.localModel'];
+}
+
 /**
  * 內容分類結果
  */
@@ -26,7 +34,7 @@ export interface ContentClassification {
  *
  * 支援三種 provider 模式：
  * - none           : AI 功能關閉，標題由規則產生（預設）
- * - local-qwen     : 使用內建 Qwen 0.5B（Worker Thread，延遲下載）
+ * - local-qwen     : 僅供實驗版使用的本機模型
  * - openai-compatible : 透過 HTTP API 串接 Ollama/LM Studio 等外部服務
  */
 export class AIEngine {
@@ -68,13 +76,16 @@ export class AIEngine {
         const enabled = config.get<boolean>('enabled', false);
 
         if (!enabled) {
+            this.dispose();
             this.status = 'disabled';
-            this.provider = 'none';
             console.log('[AIEngine] AI features disabled by user (enabled=false)');
             return;
         }
 
-        const providerSetting = config.get<string>('provider', 'local-qwen') as AIProvider;
+        const selected = config.get<string>('provider', 'none');
+        const providerSetting: AIProvider = selected === 'openai-compatible' ||
+            (selected === 'local-qwen' && hasLocalAI(context)) ? selected : 'none';
+        if (providerSetting !== this.provider) { this.dispose(); }
         this.provider = providerSetting;
 
         if (this.status === 'ready') return;
@@ -102,11 +113,10 @@ export class AIEngine {
             this.openAIClient = new OpenAICompatibleClient();
             // 標記 ready：實際連線在首次呼叫 summarize() 時才驗證
             this.status = 'ready';
-            const { endpoint, model } = this.openAIClient.getConfig();
-            console.log(`[AIEngine] OpenAI-compatible client ready → ${endpoint} (model: ${model})`);
+            console.log('[AIEngine] OpenAI-compatible client ready');
         } catch (error) {
             this.status = 'error';
-            console.error('[AIEngine] Failed to initialize OpenAI client:', error);
+            console.error('[AIEngine] Failed to initialize OpenAI client:', formatErrorForDisplay(error));
         }
     }
 
@@ -124,7 +134,7 @@ export class AIEngine {
             this.worker.on('message', (message) => this.handleWorkerMessage(message));
 
             this.worker.on('error', (error) => {
-                console.error('[AIEngine] Worker error:', error);
+                console.error('[AIEngine] Worker error:', formatErrorForDisplay(error));
                 this.status = 'error';
             });
 
@@ -184,9 +194,9 @@ export class AIEngine {
 
         } catch (error) {
             this.status = 'error';
-            console.error('[AIEngine] Qwen initialization failed:', error);
+            console.error('[AIEngine] Qwen initialization failed:', formatErrorForDisplay(error));
             vscode.window.showWarningMessage(
-                `Quick Prompt: Qwen model loading failed (${error instanceof Error ? error.message : String(error)}). Using fallback title generation.`
+                `Quick Prompt: Qwen model loading failed (${formatErrorForDisplay(error)}). Using fallback title generation.`
             );
         }
     }
@@ -221,7 +231,7 @@ export class AIEngine {
                 break;
             }
             case 'error':
-                console.error('[AIEngine] Worker reported error:', message.error);
+                console.error('[AIEngine] Worker reported error:', formatErrorForDisplay(message.error));
                 if (message.requestId !== undefined && this.pendingRequests.has(message.requestId)) {
                     // Request-scoped failure (e.g. summarize()) — fail fast instead of
                     // waiting for the 90s timeout in summarizeViaWorker(), and don't mark
@@ -276,7 +286,7 @@ export class AIEngine {
 
         // 檢查功能開關
         const featureEnabled = vscode.workspace.getConfiguration('quickPrompt.ai.features')
-            .get<boolean>('titleGeneration', true);
+            .get<boolean>('titleGeneration', false);
         if (!featureEnabled) {
             return this.simpleFallback(text, maxLength);
         }
@@ -312,7 +322,7 @@ export class AIEngine {
 
             return this.cleanTitle(result);
         } catch (error) {
-            console.warn('[AIEngine] OpenAI summarize failed, using fallback:', error);
+            console.warn('[AIEngine] OpenAI summarize failed, using fallback:', formatErrorForDisplay(error));
             return this.simpleFallback(text, maxLength);
         }
     }
@@ -349,16 +359,7 @@ export class AIEngine {
     }
 
     private simpleFallback(text: string, maxLength: number = 50): string {
-        const cleaned = text.replace(/[\r\n]+/g, ' ').trim();
-        if (cleaned.length <= maxLength) { return cleaned; }
-        // Try to cut at a sentence boundary first
-        const sentenceEnd = cleaned.search(/[。！？!?.]/);
-        if (sentenceEnd > 0 && sentenceEnd <= maxLength) {
-            return cleaned.substring(0, sentenceEnd + 1).trim();
-        }
-        // Otherwise cut at last space/word boundary before maxLength
-        const cut = cleaned.lastIndexOf(' ', maxLength);
-        return (cut > 0 ? cleaned.substring(0, cut) : cleaned.substring(0, maxLength)) + '...';
+        return generateAutoTitle(text).slice(0, maxLength);
     }
 
     /**

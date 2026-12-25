@@ -1,3 +1,4 @@
+import * as vscode from 'vscode';
 import { AIEngine } from '../../ai/aiEngine';
 
 /**
@@ -126,5 +127,72 @@ describe('AIEngine worker error handling (PR #77 fail-fast fix)', () => {
         jest.advanceTimersByTime(90000);
         await Promise.resolve();
         expect(settled).toBe(true);
+    });
+});
+
+describe('Title provider selection', () => {
+    const originalFetch = global.fetch;
+    const context = { extension: { packageJSON: require('../../../package.json') } } as vscode.ExtensionContext;
+    const engine = AIEngine.getInstance();
+    const settings: Record<string, unknown> = {};
+    const content = 'Check the log. Then fix it.';
+
+    beforeEach(() => {
+        jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation(() => ({
+            get: (key: string, fallback: unknown) => settings[key] ?? fallback
+        } as any));
+        global.fetch = jest.fn().mockRejectedValue(new Error('No unexpected network access'));
+        jest.spyOn(engine as any, 'initializeQwen').mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+        engine.dispose();
+        jest.restoreAllMocks();
+        global.fetch = originalFetch;
+        for (const key of Object.keys(settings)) { delete settings[key]; }
+    });
+
+    it.each([undefined, 'none', 'local-qwen', 'unknown'])('keeps %s offline in a standard build', async provider => {
+        Object.assign(settings, { enabled: true, provider, titleGeneration: true });
+        await engine.initialize(context);
+        expect(engine.getProvider()).toBe('none');
+        expect(engine.isReady()).toBe(false);
+        expect(await engine.summarize(content)).toBe('Check the log.');
+        expect((engine as any).initializeQwen).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('requires both opt-ins and an explicit API selection, then respects switching back', async () => {
+        settings.provider = 'openai-compatible';
+        await engine.initialize(context);
+        expect(await engine.summarize(content)).toBe('Check the log.');
+        settings.enabled = true;
+        await engine.initialize(context);
+        expect(await engine.summarize(content)).toBe('Check the log.');
+        expect(global.fetch).not.toHaveBeenCalled();
+
+        settings.titleGeneration = true;
+        (global.fetch as jest.Mock).mockResolvedValueOnce({
+            ok: true, json: async () => ({ choices: [{ message: { content: 'Review log' } }] })
+        });
+        expect(await engine.summarize(content)).toBe('Review log');
+        expect(await engine.summarize(content)).toBe('Check the log.');
+        settings.provider = 'local-qwen';
+        await engine.initialize(context);
+        expect(await engine.summarize(content)).toBe('Check the log.');
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('only starts the local worker when explicitly selected in an experimental build', async () => {
+        const experiment = { extension: { packageJSON: { contributes: {
+            configuration: require('../../../experiments/local-ai/contributions.json')
+        } } } } as vscode.ExtensionContext;
+        settings.enabled = true;
+        await engine.initialize(experiment);
+        expect((engine as any).initializeQwen).not.toHaveBeenCalled();
+        settings.provider = 'local-qwen';
+        await engine.initialize(experiment);
+        expect((engine as any).initializeQwen).toHaveBeenCalledTimes(1);
+        expect(global.fetch).not.toHaveBeenCalled();
     });
 });

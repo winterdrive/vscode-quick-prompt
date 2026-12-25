@@ -28,6 +28,20 @@
 
 ---
 
+## VS Code Agents Window
+
+Quick Prompt 會在 Agents Window 開啟面板，Prompt、版本紀錄、剪貼簿歷史、按鈕和右鍵選單都與側邊欄相同。請將擴充功能安裝到[預設設定檔](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。
+
+工作階段有本機資料夾時，面板會自動開啟，顯示該資料夾或 worktree 的 Prompt。沒有資料夾時，可在面板中選擇。關閉面板後，可從命令選擇區執行「開啟 Quick Prompt 面板」。複製 Prompt 後請自行貼到對話框送出，Quick Prompt 不會代為傳送訊息。
+
+### Agent 工具
+
+若使用的 Agent 支援本機 stdio MCP，請在編輯器用「Quick Prompt: Show MCP Config」取得伺服器路徑，使用 Node.js 18 以上版本，並依照[設定範例](../../README.md#agent-tools)填入 MCP 程式和 worktree 的絕對路徑。
+
+在該 Agent 啟用伺服器，寫入前先執行 `list_prompts` 並確認工作區 URI。可用 `search_prompts_fuzzy`、`create_prompt`、`get_prompt`、`list_versions` 和 `apply_version` 操作 Prompt 與版本。加上 `--pin-workspace` 後，伺服器忽略用戶端的根目錄切換、停用全域剪貼簿工具、限制受保護的版本並檢查內建敏感資訊模式。只讓可信任且有權讀取該資料夾內容的用戶端連線。
+
+未固定路徑時，MCP Roots 可變更工作區。多根目錄新增 Prompt 時須指定目標。沒有 Roots 的用戶端須提供路徑，若需要沿用舊版的路徑快取，可明確加上 `--remember-workspace`。工具和 Skill 是否可用取決於所選的 Agent。
+
 ## 🔌 v0.3.0 重大更新：AI Agent 深度整合 (MCP)
 
 **完整的 Model Context Protocol (MCP) 支援已可使用。** 徹底擺脫手動複製貼上——讓您的 AI 助手（Cursor, Copilot, Claude 等）透過原生工具直接管理您的提示詞。
@@ -69,7 +83,7 @@ QuickPrompt Skill 內建防呆與安全邏輯，確保 AI 在執行時穩定可�
 
 ### 📚 提示詞管理 (Prompt Management)
 
-- **🤖 AI 智慧標題**：使用本地 AI 模型（SmolLM2 / Qwen3，可自選）自動生成語義化標題。
+- **自動標題**會擷取 Prompt 首句，也可自行設定 OpenAI 相容端點來調整標題。
 - **🎯 極速搜尋**：按 `Alt+P` 搜尋 Prompt，按 Enter 直接複製。
 - **🚀 快速新增**：選取文字按 `Alt+Shift+S` 立即新增。
 - **✏️ 原生編輯**：像編輯一般檔案一樣編輯 Prompt，完整支援 VSCode 功能。
@@ -213,8 +227,9 @@ QuickPrompt Skill 內建防呆與安全邏輯，確保 AI 在執行時穩定可�
 
 ### AI 功能設定
 
-- `quickPrompt.ai.enabled`: 啟用/停用 AI 功能（預設：`true`）
-- `quickPrompt.ai.autoGenerateTitle`: 自動生成標題（預設：`true`）
+Quick Prompt 預設在本機擷取首句作為標題。若要將 Prompt 內容傳給 API 產生標題，請設定 `quickPrompt.ai.openaiCompatible.endpoint` 和 `quickPrompt.ai.openaiCompatible.model`，將 `quickPrompt.ai.provider` 設為 `openai-compatible`，並開啟 `quickPrompt.ai.enabled` 與 `quickPrompt.ai.features.titleGeneration`。兩個開關預設皆為 `false`，來源預設為 `none`。
+
+通用版不含 Transformers.js。`local-qwen` 是獨立診斷版的實驗功能。沿用舊本機設定時，通用版會保留首句標題，不會自動改用 API。
 
 ### 剪貼簿設定
 

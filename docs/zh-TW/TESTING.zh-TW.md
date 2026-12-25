@@ -13,12 +13,17 @@
 
 | 套件 | 指令 | 涵蓋範圍 |
 |---|---|---|
+| Agents Window MCP 整合測試 | `npm run build:mcp` 後執行 `node src/test/agentsWindow.mjs` | 驗證兩個 stdio 程序同時寫入、隱私限制、版本還原、固定 worktree、切換及清空 MCP Roots。最後可附上已部署的 MCP index.js 路徑。 |
 | Root 單元測試 | `npm test` | 針對擴充套件主體程式碼的純 Node/Jest 測試,透過 `src/test/__mocks__/vscode.ts` 模擬 `vscode` 模組 |
 | mcp-server 單元測試 | `cd mcp-server && npm test` | 獨立的 Jest 設定(`mcp-server/jest.config.cjs`),因為 MCP server 套件的模組/tsconfig 設定跟 root 不同,無法共用 root 的 ts-jest 設定 |
 | UI / E2E 測試 | `npm run test:ui` | 用真的 VS Code + Selenium(`vscode-extension-tester`)完整驅動打包好的擴充套件 |
+| Agents Window UI 測試 | `npm run test:agents` | 在已安裝的 VS Code（可用 `VSCODE_PATH` 指定）的真實 Agents Window 以滑鼠與鍵盤操作面板，使用暫時的設定檔、家目錄與工作區。分為 `window`、`prompts`、`versions`、`clipboard` 和 `parity`，其中 `parity` 逐一比對側邊欄的右鍵選單。完整執行時，若有面板命令從未被操作也會失敗。只跑部分：`npm run test:agents -- prompts versions` |
 
 **UI 測試需要一個真的、看得見的 VS Code 視窗,而且要跑好幾分鐘。**
-應該由人在自己的機器上執行,不應該由 AI agent 在沙盒環境裡執行——原因見下方「已知限制」。
+測試需要桌面環境,會搶走鍵盤焦點並覆寫剪貼簿,執行期間請不要操作電腦,也不要同時跑兩個專案。
+`src/test/ui/run-ui-tests.cjs` 會使用暫時的家目錄,不會讀寫你自己的 `~/.quickprompt` 剪貼簿歷史。
+若只想跑一個檔案或改用其他 VS Code 快取位置,先執行 `npx tsc -p tsconfig.test.ui.json`,再執行:
+`node src/test/ui/run-ui-tests.cjs out/test/ui/promptActions.ui.test.js -s D:/ui-test-cache`。
 
 mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `src/test/` 檔案雖然目前
 剛好也符合 root Jest 設定的 `testMatch` glob、也剛好能在 root 的 `ts-jest` 設定下通過,
@@ -28,7 +33,16 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
+| `openAIClient.test.ts` | 驗證取得標頭後的逾時保護及沒有 fetch 的舊版主機，使用本機模擬端點測試 UTF-8 和不完整回應 |
+| `skillGeneratorPathLeak.test.ts` | 找不到 CLI 套件時，不顯示完整安裝路徑 |
+| `titleGenerationService.test.ts` | AI 背景標題產生失敗時只記錄錯誤類別 |
+| `panelMenu.test.ts` | Agents Window 面板依 `package.json` 顯示每種項目的選單、按鈕與名稱，並計算 `when` 條件 |
+| `treePanel.test.ts` | 面板的開啟與保持關閉、展開、選取、對正確項目執行選單命令、只更新有變的列、提示文字 |
+| `promptFileSystem.test.ts` | 儲存編輯中的 Prompt 失敗時會報錯並保留文字，包含切換工作區資料夾之後 |
 | `promptManager.test.ts` | `PromptManager` CRUD:讀寫 prompts.json、損毀/非陣列 JSON 的復原、新增/更新/刪除/釘選/排序/使用次數遞增、樂觀鎖(`OptimisticLockError`)、快取失效 |
+| `dataRecovery.test.ts` | 透過 MCP 工具與編輯器讀寫損壞的 `prompts.json` 和版本紀錄：保留可用項目、原檔只備份一次、修復失效的 `currentVersionId`，備份失敗時不覆寫原檔 |
+| `dateUtils.test.ts` | 日期缺失或無效時顯示佔位符，不出現 `NaN` |
+| `promptUtils.test.ts` | 自動標題依半形與全形句末標點切分 |
 | `versionManager.test.ts` | `VersionManager`:版本歷史 CRUD、損毀/錯誤格式 JSON 的復原、內容未變時去重、里程碑、`MAX_VERSIONS` 上限修剪(保護里程碑)、清除快取、路徑穿越攻擊拒絕 |
 | `versionHistoryService.test.ts` | `VersionHistoryService`:在損毀或錯誤格式的歷史紀錄時載入/重置,fs 錯誤記錄不洩漏原始錯誤/路徑但仍會重新拋出 |
 | `versionCommands.test.ts` | **PR #71** —— `handleShowVersionDiff` 在建立下一個 `TextDocumentContentProvider` 註冊前會先釋放前一個,連續看兩次版本比對不會拋錯 |
@@ -45,14 +59,22 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | `i18n.test.ts` | `I18n`:語系檔遺失或載入失敗時不拋錯、會退回英文,以及 **PR #70** 不記錄原始 error 物件、只記錄語系代碼 |
 | `pathUtils.test.ts` | `PathUtils`:工作區範圍檢查(含路徑穿越、同名前綴的相鄰資料夾攻擊)、路徑解析/相對化、建立目錄、JSON 讀寫、mtime 查詢 |
 | `patternRegistry.test.ts` | `PatternRegistry.mask()`:標籤長度跟符合內容長度不同時的重複比對遮罩、同一個 pattern 出現 3 次以上的情況 |
-| `aiEngine.test.ts` | **PR #77** —— `AIEngine.handleWorkerMessage` 在 worker 發生錯誤時立即拒絕(reject)對應的那一個待處理請求(依 `requestId` 判斷)、不影響其他同時待處理的請求,且訊息沒有 `requestId` 時會退回修復前的全域狀態行為 |
+| `aiEngine.test.ts` | 通用版預設離線、舊設定、選用 API、實驗版開關及 **PR #77** —— `AIEngine.handleWorkerMessage` 在 worker 發生錯誤時立即拒絕(reject)對應的那一個待處理請求(依 `requestId` 判斷)、不影響其他同時待處理的請求,且訊息沒有 `requestId` 時會退回修復前的全域狀態行為 |
 
 ## mcp-server 單元測試(`mcp-server/src/test/`)
 
 | 檔案 | 涵蓋範圍 |
 |---|---|
+| `sanitizeErrorForClient.test.ts` | 檔案錯誤只回傳代碼 |
+| `toolSchema.test.ts` | Zod 4 產生工具的選填欄位、布林、數值和列舉型別 |
 | `stateStore.test.ts` | **PR #73** —— `loadState()`/`saveState()`(`~/.quickprompt-mcp-state.json` 這份持久化狀態)對 `null`/陣列/數字/無效 JSON 格式的防呆,遇到這些情況會退回 `{}` 而不是讓整個 MCP server 程序崩潰 |
 | `clipboardTools.test.ts` | **PR #75** —— clipboard MCP 工具不會在 fs 錯誤回應裡洩漏剪貼簿歷史檔案的絕對路徑 |
+
+### 本機推論實驗
+
+通用版只需安裝根目錄相依套件，即使 dist 留有舊版 Worker 也不會打包。可執行 `node src/test/checkStandardVsix.mjs path/to/extension.vsix` 檢查通用包。
+
+若要測試 Windows x64 實驗版，請在根目錄安裝完成後依序執行 `npm ci --prefix experiments/local-ai`、`npm run vscode:prepublish` 和 `node src/test/packageWindowsAI.mjs`。請在專案外的隔離設定檔安裝 `.vscode-test/quick-prompt-windows-test.vsix`，選擇 `local-qwen` 與本機模型，再啟用 AI 及標題生成。啟用本機模型可能會下載權重。通用版發行不依賴此實驗。
 
 ## UI / E2E 測試(`src/test/ui/`)
 
@@ -64,6 +86,7 @@ mcp-server 這個套件**不屬於** root 的 `npm test` 執行範圍(它的 `sr
 | 檔案 | 涵蓋範圍 |
 |---|---|
 | `quickPrompt.ui.test.ts` | 核心互動流程:側邊欄渲染、command palette 顯示主要指令、搜尋+複製+使用次數遞增、從樹狀圖開啟並編輯 prompt、新增 Prompt(自動標題/自訂標題)、從選取內容快速新增、Show MCP Config、Refresh Clipboard History |
+| `promptActions.ui.test.ts` | 日常操作的回歸測試,從硬碟、樹狀圖與剪貼簿確認結果:複製、重新命名、刪除(含取消)、釘選、移動、里程碑與套用版本、遮罩與還原、釘選剪貼簿項目、AI 代理寫入的 prompt |
 | `multiRootQuickPrompt.ui.test.ts` | 透過真實 UI 測試多根工作區行為:預設 scope 下的扁平 prompt 清單、限定 scope 的搜尋、快速新增以當前編輯器所在工作區為目標 |
 | `securityFixes.ui.test.ts` | **PR #79**(安全性)—— 開一個資料夾名稱惡意命名的真實多根工作區,執行「Show MCP Config」,檢查實際的 webview DOM,確認惡意內容只會渲染成無害文字、不會被執行。(**PR #68 的 hover E2E 測試已移除**——見下方「已知限制」;該修復的涵蓋範圍完全由單元測試把關) |
 | `versionDiff.ui.test.ts` | **PR #71** —— 透過真實的樹狀節點點擊,連續看 3 個版本歷史的差異比對,確認每次都正確渲染、不會跳出「無法顯示版本比對」的通知 |

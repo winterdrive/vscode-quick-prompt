@@ -1,4 +1,8 @@
+import { formatErrorForDisplay } from './utils/errorCode';
+import { isAgentsWindow } from './agents/workspaceFolders';
+import { TreePanel } from './agents/treePanel';
 import * as vscode from 'vscode';
+import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { PromptProvider } from './promptProvider';
 import { ClipboardProvider } from './clipboardProvider';
@@ -32,14 +36,21 @@ async function deployMcpServer(context: vscode.ExtensionContext): Promise<string
         // Read the MCP server source file
         const sourceContent = await vscode.workspace.fs.readFile(sourceFile);
 
-        // Write to the stable path, overwriting any previous version
-        await vscode.workspace.fs.writeFile(targetFile, sourceContent);
+        // A simultaneous editor/agent activation must never expose half a bundle.
+        const temporary = vscode.Uri.joinPath(targetDir, randomUUID() + '.tmp');
+        try {
+            await vscode.workspace.fs.writeFile(temporary, sourceContent);
+            await vscode.workspace.fs.rename(temporary, targetFile, { overwrite: true });
+        } catch (error) {
+            await Promise.resolve(vscode.workspace.fs.delete(temporary)).catch(() => undefined);
+            throw error;
+        }
 
         console.log(`[QuickPrompt] MCP server deployed to stable path: ${path.basename(targetFile.fsPath)}`);
         return targetFile.fsPath.replace(/\\/g, '/');
     } catch (error) {
         // Deployment failure should not affect the extension's main functionality
-        console.warn('[QuickPrompt] Failed to deploy MCP server to stable path:', error);
+        console.warn('[QuickPrompt] Failed to deploy MCP server to stable path:', formatErrorForDisplay(error));
         return undefined;
     }
 }
@@ -68,6 +79,7 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('quickPrompt.ai.enabled') ||
                 e.affectsConfiguration('quickPrompt.ai.provider') ||
+                e.affectsConfiguration('quickPrompt.ai.localModel') ||
                 e.affectsConfiguration('quickPrompt.ai.openaiCompatible')) {
 
                 const nowEnabled = vscode.workspace.getConfiguration('quickPrompt.ai').get<boolean>('enabled', false);
@@ -122,8 +134,13 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('quickPrompt.showMcpConfig', () => {
             McpConfigPanel.show(context.extensionUri, stableMcpPath);
         }),
-        vscode.commands.registerCommand('quickPrompt.generateSkill', () => {
-            SkillGenerator.generateSkill(context);
+        vscode.commands.registerCommand('quickPrompt.generateSkill', async () => {
+            try {
+                await SkillGenerator.generateSkill(context);
+            } catch (error) {
+                console.error('[Extension] Failed to generate skill files:', formatErrorForDisplay(error));
+                vscode.window.showErrorMessage('QuickPrompt: Failed to generate skill files. See the console for details.');
+            }
         }),
     );
 
@@ -134,6 +151,16 @@ export async function activate(context: vscode.ExtensionContext) {
     // 這是因為 PromptProvider 構造函數中的 loadPrompts() 是非同步的，
     // 在 registerTreeDataProvider 時可能還未完成載入
     await promptProvider.refresh();
+
+    // The Agents Window does not show the sidebar views, so a tab shows them there.
+    if (isAgentsWindow()) {
+        const panel = new TreePanel(context, 'quickPrompt.panel', [
+            { id: 'quickPromptView', provider: promptProvider, description: () => promptProvider.getScopeDescription() },
+            { id: 'clipboardHistoryView', provider: clipboardProvider }
+        ]);
+        context.subscriptions.push(vscode.commands.registerCommand('quickPrompt.openPanel', () => panel.open()));
+        panel.autoOpen();
+    }
 }
 
 export function deactivate() { }
@@ -189,10 +216,13 @@ function initializeFileSystem(
     // 設定雙向綁定：FileSystem ↔ PromptProvider
     fileSystemProvider.setCallbacks(
         async (id, content) => {
-            await promptProvider.updatePromptContent(id, content);
-
             const prompt = promptProvider.getPrompts().find(p => p.id === id);
-            if (!prompt || prompt.titleSource !== 'ai' || content.trim().length === 0) {
+            if (!prompt) {
+                // For example, the prompt belongs to a folder that is no longer open. The editor keeps the text.
+                throw new Error(I18n.getMessage('message.promptNotLoaded'));
+            }
+            await promptProvider.updatePromptContent(id, content);
+            if (prompt.titleSource !== 'ai' || content.trim().length === 0) {
                 return;
             }
 
@@ -326,7 +356,7 @@ async function initializeVersionHistory(
             }
         }
     } catch (error) {
-        console.error('Failed to initialize version history:', error);
+        console.error('Failed to initialize version history:', formatErrorForDisplay(error));
         // Don't block extension activation on version history initialization failure
     }
 }
