@@ -30,7 +30,7 @@ It combines a **persistent snippet library** with **clipboard history tracking**
 
 ## VS Code Agents Window
 
-Quick Prompt opens a panel in the Agents Window with the same prompts, version history, clipboard history, buttons and right-click menus as the sidebar. Install the extension in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window).
+Quick Prompt opens a panel in the Agents Window with the same prompts, version history, clipboard history, buttons and right-click menus as the sidebar. Install the extension in the [default profile](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window). To use an item in the current chat, right-click it and choose **Insert into Chat**. The text is added to what you already typed, and you send it yourself.
 
 The panel opens by itself when the session has a local folder, and shows the prompts of that folder or worktree. If the session has none, choose a folder in the panel. If you closed the panel, run **Open Quick Prompt Panel** from the Command Palette. Copy a prompt, paste it into the chat and send it yourself: Quick Prompt never submits a message.
 

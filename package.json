@@ -2,7 +2,7 @@
     "name": "quick-prompt",
     "displayName": "Quick Prompt - Capture Ideas & Queue Tasks While AI Works",
     "description": "%extension.description%",
-    "version": "0.11.0",
+    "version": "0.11.1",
     "publisher": "winterdrive",
     "icon": "docs/assets/quickprompt_icon_128.png",
     "license": "MIT",
@@ -251,6 +251,10 @@
                 "icon": "$(copy)"
             },
             {
+                "command": "quickPrompt.insertIntoChat",
+                "title": "%command.insertIntoChat.title%"
+            },
+            {
                 "command": "quickPrompt.addPrompt",
                 "title": "%command.addPrompt.title%",
                 "icon": "$(add)"
@@ -423,6 +427,10 @@
                     "when": "isSessionsWindow"
                 },
                 {
+                    "command": "quickPrompt.insertIntoChat",
+                    "when": "false"
+                },
+                {
                     "command": "quickPrompt.insert",
                     "when": "!isSessionsWindow"
                 },
@@ -546,6 +554,16 @@
                 }
             ],
             "view/item/context": [
+                {
+                    "command": "quickPrompt.insertIntoChat",
+                    "when": "view == quickPromptView && viewItem =~ /^(promptItem|versionItem)/ && isSessionsWindow",
+                    "group": "0_chat@1"
+                },
+                {
+                    "command": "quickPrompt.insertIntoChat",
+                    "when": "view == clipboardHistoryView && viewItem == clipboardItem && isSessionsWindow",
+                    "group": "0_chat@1"
+                },
                 {
                     "command": "quickPrompt.insert",
                     "when": "view == quickPromptView && viewItem =~ /^promptItem/",

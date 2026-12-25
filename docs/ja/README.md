@@ -30,7 +30,7 @@
 
 ## VS Code Agents Window
 
-Agents Window では、サイドバーと同じプロンプト、バージョン履歴、クリップボード履歴、ボタン、右クリックメニューを備えたパネルが開きます。拡張機能は[既定のプロファイル](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)にインストールしてください。
+Agents Window では、サイドバーと同じプロンプト、バージョン履歴、クリップボード履歴、ボタン、右クリックメニューを備えたパネルが開きます。拡張機能は[既定のプロファイル](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)にインストールしてください。現在のチャットで使うには、項目を右クリックして **Insert into Chat** を選びます。入力中の文章は残り、送信は自分で行います。
 
 セッションにローカルフォルダーがあればパネルは自動で開き、そのフォルダーまたは worktree のプロンプトを表示します。フォルダーがない場合はパネルで選択できます。閉じたパネルは、コマンドパレットの **Open Quick Prompt Panel** で開き直せます。コピーしたプロンプトは自分でチャットに貼り付けて送信してください。
 

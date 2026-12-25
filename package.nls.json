@@ -8,6 +8,7 @@
     "command.search.title": "Search Prompts",
     "command.selectScope.title": "Select Scope",
     "command.insert.title": "Copy Prompt",
+    "command.insertIntoChat.title": "Insert into Chat",
     "command.addPrompt.title": "Add Prompt (Auto Title)",
     "command.addPromptWithTitle.title": "Add Prompt (Custom Title)",
     "command.silentAdd.title": "Quick Add Prompt (Selection)",

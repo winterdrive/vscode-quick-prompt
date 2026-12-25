@@ -14,6 +14,12 @@ export async function openAgentsWindow(sandbox, env) {
 export async function openSession(window, folder) {
     const shown = () => window.page.run(() => document.querySelector('.agent-sessions-titlebar-container')?.textContent);
     for (let attempt = 1; ; attempt++) {
+        // The loading screen appears shortly after the window and can stay for half a minute.
+        let loading = Date.now();
+        await waitFor(async () => {
+            if (await window.page.run(() => !!document.querySelector('.sessions-loading-overlay'))) loading = Date.now();
+            return Date.now() - loading > 1500;
+        }, 'the end of the loading screen', 90000);
         await startSession(window, folder);
         try {
             return await waitFor(async () => (await shown())?.includes(path.basename(folder)), `a session in ${folder}`, 5000);
