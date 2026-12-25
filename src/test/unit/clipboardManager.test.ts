@@ -289,4 +289,15 @@ describe('ClipboardManager in two windows', () => {
         expect(contents(first)).toEqual([]);
         expect(contents(second)).toEqual([]);
     });
+
+    it('notices a change of the other window that has the same modification time', async () => {
+        const setTime = () => fs.utimesSync(path.join(tmpDir, '.quickprompt', 'clipboard-history.json'), 1_000_000, 1_000_000);
+        await copy('an entry to remove', first, second);
+        setTime();
+        await copy('', first, second);
+        first.removeFromHistory(first.getHistory()[0].id);
+        setTime();
+        await copy('', second);
+        expect(contents(second)).toEqual([]);
+    });
 });

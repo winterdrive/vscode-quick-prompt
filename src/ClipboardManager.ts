@@ -29,7 +29,8 @@ export class ClipboardManager {
     private isVSCodeActive: boolean = true;
     private historyLoaded: boolean = false;
     private readonly storagePath: string;
-    private savedAt = 0;
+    /** Identifies the file contents this window last read or wrote. */
+    private knownFile = '';
     private readonly configListener: vscode.Disposable;
     private windowStateListener: vscode.Disposable | null = null;
 
@@ -366,10 +367,16 @@ export class ClipboardManager {
             const temporary = `${this.storagePath}.${process.pid}.tmp`;
             fs.writeFileSync(temporary, JSON.stringify(this.history, null, 2), 'utf-8');
             fs.renameSync(temporary, this.storagePath);
-            this.savedAt = fs.statSync(this.storagePath).mtimeMs;
+            this.knownFile = this.identifyFile();
         } catch (err) {
             console.error(`Failed to save clipboard history file: ${formatFsErrorForLog(err)}`);
         }
+    }
+
+    /** The time alone is not enough: two windows can save within the same clock tick. */
+    private identifyFile(): string {
+        const { mtimeMs, size, ino } = fs.statSync(this.storagePath);
+        return `${mtimeMs}:${size}:${ino}`;
     }
 
     /**
@@ -379,12 +386,12 @@ export class ClipboardManager {
     private syncFromDisk(): boolean {
         if (!this.historyLoaded) { return false; }
         try {
-            const modified = fs.statSync(this.storagePath).mtimeMs;
-            if (modified === this.savedAt) { return false; }
+            const file = this.identifyFile();
+            if (file === this.knownFile) { return false; }
             const parsed: unknown = JSON.parse(fs.readFileSync(this.storagePath, 'utf-8'));
             if (!Array.isArray(parsed)) { return false; }
             const known = new Set(this.history.map(item => item.id));
-            this.savedAt = modified;
+            this.knownFile = file;
             this.history = parsed;
             if (parsed.length > 0 && !known.has(parsed[0].id)) { this.lastClipboard = parsed[0].content; }
             return true;

@@ -359,6 +359,7 @@ const parts = {
                 await backToPanel();
                 await panel.inline('clip a', 'removeClipboardItem');
                 await same(history, ['clip b', 'clip c'], 'the history left');
+                await panel.waitForNoRow('clip a');
                 await panel.inline('clip b', 'pinClipboardItem');
                 await waitFor(() => read(promptsFile(at.folder)).some(p => p.content === 'clip b'), 'the pinned prompt');
                 await same(history, ['clip c'], 'the history left');
