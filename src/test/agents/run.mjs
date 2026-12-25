@@ -344,6 +344,27 @@ const parts = {
                 await panel.inline(await versionRow('Release'), 'copyVersionContent');
                 await same(clipboard, 'draft', 'the copied text');
             });
+            await test('insert a prompt, a version and a clipboard entry into the chat, keeping what was typed', async () => {
+                await reset(seedVersions);
+                write(clipboardFile(), [clip('c', 'clip a')]);
+                await panel.toolbar('refreshClipboard');
+                await panel.waitForRow('clip a');
+                await panel.expand('First');
+                const input = await window.page.run(() => {
+                    const r = document.querySelector('.chat-editor-container .monaco-editor').getBoundingClientRect();
+                    return { x: r.x + 20, y: r.y + 10 };
+                });
+                await window.mouse(input.x, input.y);
+                await window.page.send('Input.insertText', { text: 'My draft. ' });
+                let typed = 'My draft. ';
+                for (const [label, text] of [['Second', 'two'], [await versionRow('Release'), 'draft'], ['clip a', 'clip a']]) {
+                    await panel.choose(label, 'insertIntoChat');
+                    typed += text;
+                    await same(() => window.page.run(() => document.querySelector('.chat-editor-container .view-lines').textContent.replace(/\u00a0/g, ' ')),
+                        typed, 'the text of the chat input');
+                }
+                await same(() => saved('2').use_count, 1, 'the use count');
+            });
             await test('history: shows what another window saved; copy, view, pin, remove', async () => {
                 await reset();
                 await copy('x');
@@ -395,7 +416,12 @@ await runSuite({
             const ago = day => `${Math.floor((Date.now() - Date.UTC(2026, 4, day)) / 86400000)} days ago`;
             const versions = [`${ago(3)} (Current)`, `📌 Release (${ago(2)})`, ago(1)];
             const result = {};
-            for (const label of ['First', 'Second', 'Contact', 'Ignored', 'Masked', 'clip a', ...versions]) result[label] = await tree.menu(label);
+            for (const label of ['First', 'Second', 'Contact', 'Ignored', 'Masked', 'clip a', ...versions]) {
+                const menu = result[label] = await tree.menu(label);
+                // The chat is only offered in the Agents Window: this entry and the line below it.
+                const chat = menu.indexOf('Insert into Chat');
+                if (chat >= 0) menu.splice(chat, 2);
+            }
             return result;
         }
     }

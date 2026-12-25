@@ -2,6 +2,10 @@
 
 All notable changes to the "Quick Prompt" extension will be documented in this file.
 
+## [0.11.1] - Insert into Chat (pre-release) - 2026-12-25
+
+- **feat(agents):** **Insert into Chat** adds a prompt, an older version or a clipboard entry to the chat input of the Agents Window. It keeps what you typed and sends nothing
+
 ## [0.11.0] - Agents Window Panel, Data Safety & Lightweight Titles (pre-release) - 2026-12-25
 
 ### Agents Window

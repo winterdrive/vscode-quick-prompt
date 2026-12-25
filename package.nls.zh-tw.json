@@ -8,6 +8,7 @@
     "command.search.title": "搜尋 Prompt",
     "command.selectScope.title": "選擇範圍",
     "command.insert.title": "複製 Prompt",
+    "command.insertIntoChat.title": "填入對話框",
     "command.addPrompt.title": "新增 Prompt (自動標題)",
     "command.addPromptWithTitle.title": "新增 Prompt (自訂標題)",
     "command.silentAdd.title": "快速新增 Prompt (選取)",

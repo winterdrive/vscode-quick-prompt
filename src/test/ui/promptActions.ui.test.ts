@@ -139,12 +139,17 @@ describe('Quick Prompt - actions and their results', function () {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-prompt-ui-actions-'));
         fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
         fs.writeFileSync(promptsFile(), JSON.stringify(seed(), null, 2));
-        await VSBrowser.instance.openResources(root);
         await VSBrowser.instance.waitForWorkbench();
+        await VSBrowser.instance.openResources(root);
+        // Opening the folder reloads the window, which stays empty for a while.
+        await waitFor(async () => (await driver().findElement(By.css('.monaco-workbench'))).isDisplayed(), 'The workbench did not appear', 30_000);
         await driver().sleep(2_000);
         await driver().executeScript(`document.querySelectorAll('.onboarding-a-overlay').forEach(el => el.remove())`);
-        const control = await driver().wait(() => new ActivityBar().getViewControl('Quick Prompt'), 30_000, 'Quick Prompt icon not found');
-        await control!.openView();
+        await waitFor(async () => {
+            const control = await new ActivityBar().getViewControl('Quick Prompt');
+            await control?.openView();
+            return !!control;
+        }, 'Quick Prompt icon not found', 30_000);
         await findRow('First Prompt');
     });
 

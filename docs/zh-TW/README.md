@@ -30,7 +30,7 @@
 
 ## VS Code Agents Window
 
-Quick Prompt 會在 Agents Window 開啟面板，Prompt、版本紀錄、剪貼簿歷史、按鈕和右鍵選單都與側邊欄相同。請將擴充功能安裝到[預設設定檔](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。
+Quick Prompt 會在 Agents Window 開啟面板，Prompt、版本紀錄、剪貼簿歷史、按鈕和右鍵選單都與側邊欄相同。請將擴充功能安裝到[預設設定檔](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)。要用在目前的對話，請在項目上按右鍵，選「填入對話框」。文字會加在你已輸入的內容後面，由你自己送出。
 
 工作階段有本機資料夾時，面板會自動開啟，顯示該資料夾或 worktree 的 Prompt。沒有資料夾時，可在面板中選擇。關閉面板後，可從命令選擇區執行「開啟 Quick Prompt 面板」。複製 Prompt 後請自行貼到對話框送出，Quick Prompt 不會代為傳送訊息。
 

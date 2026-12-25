@@ -30,7 +30,7 @@
 
 ## VS Code Agents Window
 
-Agents Window에서는 사이드바와 같은 프롬프트, 버전 기록, 클립보드 기록, 버튼, 우클릭 메뉴를 갖춘 패널이 열립니다. 확장은 [기본 프로필](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)에 설치하세요.
+Agents Window에서는 사이드바와 같은 프롬프트, 버전 기록, 클립보드 기록, 버튼, 우클릭 메뉴를 갖춘 패널이 열립니다. 확장은 [기본 프로필](https://code.visualstudio.com/docs/agents/run/agents-window-configuration#_use-vs-code-extensions-in-the-agents-window)에 설치하세요. 현재 채팅에서 사용하려면 항목을 우클릭하고 **Insert into Chat**을 선택하세요. 입력하던 내용은 그대로 남으며, 전송은 직접 합니다.
 
 세션에 로컬 폴더가 있으면 패널이 자동으로 열리고 해당 폴더 또는 worktree의 프롬프트를 표시합니다. 폴더가 없으면 패널에서 선택할 수 있습니다. 패널을 닫았다면 명령 팔레트에서 **Open Quick Prompt Panel**을 실행하세요. 복사한 프롬프트는 직접 채팅에 붙여 넣어 전송합니다.
 

@@ -35,7 +35,7 @@ import * as versionCommands from './commands/versionCommands';
 import { MaskingEngine } from './privacy/maskingEngine';
 import { PatternEngine } from './privacy/masking/patternEngine';
 import { changeFolder } from './agents/treePanel';
-import { isAgentsWindow } from './agents/workspaceFolders';
+import { insertIntoChat, isAgentsWindow } from './agents/workspaceFolders';
 
 /**
  * Register all prompt-related commands
@@ -225,6 +225,13 @@ export function registerClipboardCommands(
     maskingEngine?: MaskingEngine,
     clipboardProvider?: ClipboardProvider
 ): void {
+    // 填入 Agents Window 的對話輸入框
+    context.subscriptions.push(
+        vscode.commands.registerCommand('quickPrompt.insertIntoChat', async (item: PromptItem | VersionItem | ClipboardTreeItem) => {
+            await handleInsertIntoChat(item, promptProvider);
+        })
+    );
+
     // 複製剪貼簿歷史項目
     context.subscriptions.push(
         vscode.commands.registerCommand('quickPrompt.copyClipboardItem', async (item: ClipboardTreeItem) => {
@@ -482,6 +489,19 @@ async function handleInsertPrompt(item: PromptItem, promptProvider: PromptProvid
     await vscode.env.clipboard.writeText(item.prompt.content);
     await promptProvider.incrementUseCount(item.prompt.id);
     vscode.window.showInformationMessage(I18n.getMessage('message.copied', item.prompt.title));
+}
+
+/**
+ * Handle insert into chat command: a prompt, an older version or a clipboard entry
+ */
+async function handleInsertIntoChat(item: PromptItem | VersionItem | ClipboardTreeItem, promptProvider: PromptProvider): Promise<void> {
+    if (!item) { return; }
+    if ('prompt' in item) {
+        await insertIntoChat(item.prompt.content);
+        await promptProvider.incrementUseCount(item.prompt.id);
+    } else {
+        await insertIntoChat('version' in item ? item.version.content : item.item.content);
+    }
 }
 
 /**
