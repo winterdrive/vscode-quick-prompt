@@ -140,13 +140,22 @@ describe('ClipboardManager.loadHistory', () => {
         jest.clearAllMocks();
     });
 
+    /** Waits for the real file, which takes longer than the microtasks. */
+    async function load(): Promise<ClipboardManager> {
+        const readFile = jest.spyOn(fs.promises, 'readFile');
+        const manager = new ClipboardManager(makeContext());
+        await readFile.mock.results[0].value;
+        readFile.mockRestore();
+        await flushMicrotasks();
+        return manager;
+    }
+
     it('resets history to [] when clipboard-history.json contains non-array JSON', async () => {
         const storageDir = path.join(tmpDir, '.quickprompt');
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(path.join(storageDir, 'clipboard-history.json'), '{"not":"an-array"}', 'utf-8');
 
-        const manager = new ClipboardManager(makeContext());
-        await flushMicrotasks();
+        const manager = await load();
 
         expect(manager.getHistory()).toEqual([]);
         manager.dispose();
@@ -157,8 +166,7 @@ describe('ClipboardManager.loadHistory', () => {
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(path.join(storageDir, 'clipboard-history.json'), 'null', 'utf-8');
 
-        const manager = new ClipboardManager(makeContext());
-        await flushMicrotasks();
+        const manager = await load();
 
         expect(manager.getHistory()).toEqual([]);
         manager.dispose();
